@@ -125,6 +125,27 @@ The `RECONSTRUCTION_*` settings in `.env.example` set tool paths, GPU use, an im
 The tools are not Python packages: COLMAP (`brew install colmap`) on `PATH`, OpenMVS in `RECONSTRUCTION_TOOLS_DIR/openmvs/`.
 To run the pipeline without the platform: `scripts/reconstruct_by_hand.py`.
 
+## Base maps in the map viewer
+
+The map viewer opens on **Cesium**: Cesium World Imagery when a Cesium ion token is configured, otherwise the offline
+Natural Earth II map that ships with Cesium. **Change map** in the viewer's toolbar switches the globe to
+OpenStreetMap, Esri World Imagery, CARTO Voyager, Bing aerial imagery, Tianditu (imagery and labels) or Google
+Photorealistic 3D Tiles; the browser remembers the choice. Google Photorealistic 3D Tiles is 3D geometry drawn over the
+base map, not imagery.
+
+OpenStreetMap, Esri and CARTO need no key. The others are switched on with a build-time variable in `frontend/.env.local`
+(local development) or the server's `.env` before `npm run build` (the production scripts load it):
+
+| Variable | Map |
+|---|---|
+| `VITE_CESIUM_ION_TOKEN` | Cesium World Imagery, from [ion.cesium.com/tokens](https://ion.cesium.com/tokens) |
+| `VITE_BING_MAPS_KEY` | Bing aerial imagery |
+| `VITE_GOOGLE_MAPS_API_KEY` | Google Photorealistic 3D Tiles (Map Tiles API) |
+| `VITE_TIANDITU_TOKEN` | Tianditu, from [console.tianditu.gov.cn](https://console.tianditu.gov.cn/) |
+
+A map without its key is listed but disabled, with the variable it needs. These are public browser keys: restrict them
+to your domain in the provider's console.
+
 ## File storage
 
 `STORAGE_BACKEND=local` (the default) keeps uploads and tiles in `media/`. `STORAGE_BACKEND=s3` keeps them in an S3-compatible

@@ -4,11 +4,14 @@ import type { InjectionKey, ShallowRef } from 'vue'
 import type { GeoPoint, Model3D } from '@/api/types'
 import type { CameraPose } from '@/cesium/flightPathsApi'
 import type { Vec3 } from '../geo/geometry'
+import { cesiumBaseLayer, type MapLayers } from './mapLayers'
 
 export interface MapViewerContext {
 	viewer: Cesium.Viewer
 	tileset: ShallowRef<Cesium.Cesium3DTileset | null>
 	model: ShallowRef<Model3D>
+	/** The base-map switcher, one per viewer; the Change map tool drives it. */
+	maps: MapLayers
 	notify: ( message: string, kind?: 'info' | 'error' ) => void
 }
 
@@ -30,8 +33,8 @@ export function createMapViewer( container: HTMLElement, ionToken?: string ): Ce
 		fullscreenButton: true,
 		requestRenderMode: true,
 		maximumRenderTimeChange: Infinity,
-		// offline base map shipped with Cesium, so no ion token is needed
-		baseLayer: Cesium.ImageryLayer.fromProviderAsync( Cesium.TileMapServiceImageryProvider.fromUrl( Cesium.buildModuleUrl( 'Assets/Textures/NaturalEarthII' ) ) ),
+		// Cesium World Imagery with a token, otherwise the offline base map shipped with Cesium
+		baseLayer: cesiumBaseLayer( import.meta.env, token ),
 	} )
 	viewer.scene.globe.depthTestAgainstTerrain = true
 	viewer.cesiumWidget.screenSpaceEventHandler.removeInputAction( Cesium.ScreenSpaceEventType.LEFT_DOUBLE_CLICK )

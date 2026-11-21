@@ -3,6 +3,7 @@ import { defineComponent, h, markRaw } from 'vue'
 import LabelEditor from '@/labels/LabelEditor.vue'
 import { defineTools } from '@/tools'
 import FlightTool from './FlightTool.vue'
+import MapTool from './MapTool.vue'
 import MeasureTool from './MeasureTool.vue'
 import ModePanel, { type ToolMode } from './ModePanel.vue'
 import SightlineTool from './SightlineTool.vue'
@@ -30,4 +31,5 @@ export const MAP_TOOLS = defineTools( [
 	{ id: 'labels', title: 'Labels', icon: 'labels', component: LabelEditor, editOnly: true },
 	{ id: 'viewer', title: 'Viewer', icon: 'viewer', component: ViewerTool },
 	{ id: 'analysis', title: 'Analysis', icon: 'analyze', component: AnalysisTool },
+	{ id: 'map', title: 'Change map', icon: 'map', component: MapTool },
 ] )

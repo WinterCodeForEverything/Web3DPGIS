@@ -10,6 +10,8 @@ import { labelHostKey } from '@/labels/labelHost'
 import { createLabelStore, labelStoreKey } from '@/labels/labelStore'
 import { cesiumLabelHost, drawLabels } from '@/cesium/labelLayer'
 import MapCornerControls from '@/cesium/MapCornerControls.vue'
+import { MapLayers } from '@/cesium/mapLayers'
+import { DEFAULT_MAP_SOURCE, mapSource, storedMapSource } from '@/cesium/mapSources'
 import { createMapViewer, currentPose, fromGeoPoint, loadTileset, mapViewerKey, poseOrientation, type MapViewerContext } from '@/cesium/mapViewer'
 import type { CameraPose } from '@/cesium/flightPathsApi'
 import { MAP_TOOLS } from '@/cesium/tools'
@@ -43,9 +45,21 @@ function notify( message: string, kind: 'info' | 'error' = 'info' ) {
 	toastTimer = window.setTimeout( () => { toast.value = null }, 4000 )
 }
 
+/** Bring back the base map this browser chose last time; Cesium is already on screen, so it needs no call. */
+async function restoreMap( maps: MapLayers ) {
+	const id = storedMapSource( window.localStorage, import.meta.env )
+	if ( id === DEFAULT_MAP_SOURCE ) return
+	try {
+		await maps.show( id )
+	} catch ( e ) {
+		notify( `Could not show the ${ mapSource( id ).title } map; keeping the Cesium map. ${ e instanceof Error ? e.message : e }`, 'error' )
+	}
+}
+
 // provide() must run during setup; consumers only read these once the viewer exists
 const contextProxy = {
 	get viewer() { return context.value!.viewer },
+	get maps() { return context.value!.maps },
 	tileset,
 	model: model as MapViewerContext['model'],
 	notify,
@@ -62,9 +76,11 @@ onMounted( async () => {
 			return
 		}
 		const viewer = createMapViewer( container.value! )
-		context.value = { viewer, tileset, model: model as MapViewerContext['model'], notify }
+		const maps = new MapLayers( viewer )
+		context.value = { viewer, tileset, model: model as MapViewerContext['model'], notify, maps }
 		removeLabels = drawLabels( viewer, labels )
 		void labels.reload()
+		void restoreMap( maps )
 		tileset.value = await loadTileset( viewer, model.value.tileset_url, model.value.height_offset, () => notify( MEMORY_LIMIT_MESSAGE ) )
 		home = currentPose( viewer.camera )
 	} catch ( e ) {
