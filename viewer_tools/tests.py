@@ -146,3 +146,43 @@ class MeasurementTests( ModelTestBase ):
 		self.post( self.alice, 'area', self.roof )
 		self.model.delete()
 		self.assertEqual( Measurement.objects.count(), 0 )
+
+
+class HeightOffsetTests( ModelTestBase ):
+	"""Flight paths and measurements are kept in absolute positions, so they follow the model when its height changes."""
+
+	def setUp( self ):
+		super().setUp()
+		self.model = self.make_model( self.alice )
+		self.base = ( *GUANGZHOU, 10.0 )
+		at = lambda e, n, u = 0: geo( enu_point( self.base, e, n, u ) )
+		self.points = [ at( 0, 0 ), at( 30, 0 ), at( 30, 40 ), at( 30, 40, 12 ) ]
+
+	def pose( self, height ):
+		return { 'position': { 'longitude': 113.26, 'latitude': 23.13, 'height': height }, 'direction': [ 0, 0, -1 ], 'up': [ 0, 1, 0 ] }
+
+	def move( self, offset ):
+		return self.as_user( self.alice ).patch( f'/api/v1/models/{self.model.pk}/', { 'height_offset': offset }, format = 'json' )
+
+	def test_flight_path_points_follow_the_model( self ):
+		alice = self.as_user( self.alice )
+		path = alice.post( '/api/v1/flight-paths/', { 'model': self.model.pk, 'name': 'tour', 'points': [ self.pose( 100 ), self.pose( 200 ) ] }, format = 'json' ).data
+		self.assertEqual( self.move( 5 ).status_code, 200 )
+		fresh = alice.get( f'/api/v1/flight-paths/{path["id"]}/' ).data
+		for point, height in zip( fresh['points'], [ 105, 205 ] ):
+			self.assertAlmostEqual( point['position']['height'], height, places = 6 )
+		# the camera keeps looking the same way: only where it stands moves
+		self.assertEqual( [ p['direction'] for p in fresh['points'] ], [ [ 0, 0, -1 ], [ 0, 0, -1 ] ] )
+
+	def test_measurements_of_everyone_follow_the_model( self ):
+		alice = self.as_user( self.alice )
+		height = alice.post( '/api/v1/measurements/', { 'model': self.model.pk, 'kind': 'height', 'points': [ self.points[0], self.points[3] ] }, format = 'json' ).data
+		theirs = self.as_user( self.bob ).post( '/api/v1/measurements/', { 'model': self.model.pk, 'kind': 'distance', 'points': self.points }, format = 'json' ).data
+		self.move( 5 )
+		fresh = alice.get( f'/api/v1/measurements/{height["id"]}/' ).data
+		self.assertAlmostEqual( fresh['points'][0]['height'], self.points[0]['height'] + 5, places = 6 )
+		# results are worked out again from the moved points; a height difference stays the same when both ends rise
+		self.assertAlmostEqual( fresh['results']['vertical_m'], height['results']['vertical_m'], places = 3 )
+		self.assertAlmostEqual( fresh['results']['horizontal_m'], height['results']['horizontal_m'], places = 3 )
+		bob = self.as_user( self.bob ).get( f'/api/v1/measurements/{theirs["id"]}/' ).data
+		self.assertAlmostEqual( bob['points'][2]['height'], self.points[2]['height'] + 5, places = 6 )

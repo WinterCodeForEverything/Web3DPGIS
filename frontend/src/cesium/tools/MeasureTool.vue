@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { inject, onUnmounted, provide } from 'vue'
+import { computed, inject, onUnmounted, provide } from 'vue'
 import MeasurePanel from '@/measurements/MeasurePanel.vue'
 import { measureHostKey } from '@/measurements/measureHost'
 import { mapViewerKey } from '../mapViewer'
@@ -11,8 +11,10 @@ const ctx = inject( mapViewerKey )!
 const session = createSession( ctx.viewer, 'measure' )
 onUnmounted( () => session.destroy() )
 provide( measureHostKey, cesiumMeasureHost( ctx, session ) )
+// when the model moves (its height offset changed), the panel reloads its saved measurements
+const revision = computed( () => ctx.modelRevision.value )
 </script>
 
 <template>
-	<MeasurePanel />
+	<MeasurePanel :revision="revision" />
 </template>

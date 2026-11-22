@@ -2,6 +2,7 @@
 import os
 
 from django.conf import settings
+from django.db import transaction
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import permissions, serializers, status, viewsets
 from rest_framework.decorators import action
@@ -92,6 +93,11 @@ class Model3DViewSet( viewsets.ModelViewSet ):
 	def perform_create( self, serializer ):
 		model = serializer.save( owner = self.request.user )
 		start_job( model, 'tiling' )
+
+	def perform_update( self, serializer ):
+		# a new height offset moves the model's labels, measurements and flight paths with it: all of it or none
+		with transaction.atomic():
+			serializer.save()
 
 	@extend_schema( request = None, responses = { 202: JobSerializer, 409: OpenApiResponse( description = 'The model already has a job in progress' ) } )
 	@action( detail = True, methods = [ 'post' ] )

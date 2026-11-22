@@ -1,6 +1,6 @@
 // Viewer setup and helpers shared by all tools.
 import * as Cesium from 'cesium'
-import type { InjectionKey, ShallowRef } from 'vue'
+import type { InjectionKey, Ref, ShallowRef } from 'vue'
 import type { GeoPoint, Model3D } from '@/api/types'
 import type { CameraPose } from '@/cesium/flightPathsApi'
 import type { Vec3 } from '../geo/geometry'
@@ -12,6 +12,8 @@ export interface MapViewerContext {
 	model: ShallowRef<Model3D>
 	/** The base-map switcher, one per viewer; the Change map tool drives it. */
 	maps: MapLayers
+	/** Bumped when the model itself changes (e.g. its height offset), so open tools reload what they show. */
+	modelRevision: Ref<number>
 	notify: ( message: string, kind?: 'info' | 'error' ) => void
 }
 

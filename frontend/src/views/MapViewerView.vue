@@ -28,6 +28,8 @@ const labels = createLabelStore( props.id )
 let removeLabels: ( () => void ) | undefined
 const activeTool = ref<string | null>( null )
 const error = ref( '' )
+// bumped when the model moves under its attached data, so open tools reload
+const modelRevision = ref( 0 )
 const toast = ref<{ message: string; kind: string } | null>( null )
 let toastTimer: number | undefined
 // the camera as it was once the model had loaded; Reset view flies back to it
@@ -60,6 +62,7 @@ async function restoreMap( maps: MapLayers ) {
 const contextProxy = {
 	get viewer() { return context.value!.viewer },
 	get maps() { return context.value!.maps },
+	get modelRevision() { return context.value!.modelRevision },
 	tileset,
 	model: model as MapViewerContext['model'],
 	notify,
@@ -77,7 +80,7 @@ onMounted( async () => {
 		}
 		const viewer = createMapViewer( container.value! )
 		const maps = new MapLayers( viewer )
-		context.value = { viewer, tileset, model: model as MapViewerContext['model'], notify, maps }
+		context.value = { viewer, tileset, model: model as MapViewerContext['model'], notify, maps, modelRevision }
 		removeLabels = drawLabels( viewer, labels )
 		void labels.reload()
 		void restoreMap( maps )

@@ -164,3 +164,63 @@ class LabelIconStorageTests( ModelTestBase ):
 		call_command( 'add_label_icons', path, stdout = open( os.devnull, 'w' ) )
 		icon = LabelIcon.objects.get()
 		self.assertEqual( ( icon.name, icon.image.name, icon.owner ), ( 'site', 'site.png', None ) )
+
+
+class HeightOffsetTests( ModelTestBase ):
+	"""The model's height offset moves everything stored on it in absolute positions (see catalog.signals)."""
+
+	def setUp( self ):
+		super().setUp()
+		self.model = self.make_model( self.alice )
+		self.other = self.make_model( self.alice, name = 'other' )
+		self.client = self.as_user( self.alice )
+		self.shape = [ { 'longitude': 113.26, 'latitude': 23.13, 'height': 10 },
+			{ 'longitude': 113.2602, 'latitude': 23.13, 'height': 12 },
+			{ 'longitude': 113.2602, 'latitude': 23.1302, 'height': 11 } ]
+
+	def create( self, model = None, name = 'Gate' ):
+		r = self.client.post( '/api/v1/labels/', { 'model': ( model or self.model ).pk, 'name': name, 'kind': 'polygon', 'points': self.shape }, format = 'json' )
+		self.assertEqual( r.status_code, 201, r.data )
+		return Label.objects.get( pk = r.data['id'] )
+
+	def move( self, offset, model = None ):
+		return self.client.patch( f'/api/v1/models/{( model or self.model ).pk}/', { 'height_offset': offset }, format = 'json' )
+
+	def test_a_height_change_moves_the_label_and_its_shape( self ):
+		label = self.create()
+		z, ring = label.position.z, [ c[2] for c in label.geometry.coords[0] ]
+		self.assertEqual( self.move( 6.5 ).status_code, 200 )
+		label.refresh_from_db()
+		self.assertAlmostEqual( label.position.z, z + 6.5, places = 6 )
+		self.assertEqual( [ round( c[2], 6 ) for c in label.geometry.coords[0] ], [ round( h + 6.5, 6 ) for h in ring ] )
+
+	def test_moving_it_back_leaves_it_where_it_was( self ):
+		label = self.create()
+		z = label.position.z
+		self.move( 6.5 )
+		self.move( 0 )
+		label.refresh_from_db()
+		self.assertAlmostEqual( label.position.z, z, places = 6 )
+
+	def test_other_edits_do_not_move_it( self ):
+		label = self.create()
+		z = label.position.z
+		self.client.patch( f'/api/v1/labels/{label.pk}/', { 'name': 'Renamed' }, format = 'json' )
+		self.client.patch( f'/api/v1/models/{self.model.pk}/', { 'name': 'site 2' }, format = 'json' )
+		label.refresh_from_db()
+		self.assertAlmostEqual( label.position.z, z, places = 6 )
+
+	def test_labels_of_another_model_stay_put( self ):
+		other = self.create( self.other )
+		z = other.position.z
+		self.move( 4 )
+		other.refresh_from_db()
+		self.assertAlmostEqual( other.position.z, z, places = 6 )
+
+	def test_a_direct_save_moves_it_too( self ):
+		label = self.create()
+		z = label.position.z
+		self.model.height_offset = 3
+		self.model.save()
+		label.refresh_from_db()
+		self.assertAlmostEqual( label.position.z, z + 3, places = 6 )

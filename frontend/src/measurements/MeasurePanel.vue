@@ -12,6 +12,9 @@ import { MODES, describeMeasurement, modeInfo, previewShapes, segmentShapes, typ
 
 // Measuring, shared by every viewer that provides a MeasureHost: clicking, drawing, and saving to the signed-in user's account.
 // Nothing is measured or shown until a kind is chosen; then the list and the viewer show only your measurements of that kind.
+// A viewer whose model can move (the map viewer's height offset) passes `revision`; when it changes, the saved measurements
+// are loaded again so they are drawn where the server has moved them.
+const props = defineProps<{ revision?: number }>()
 const host = inject( measureHostKey )!
 const auth = useAuth()
 
@@ -122,6 +125,35 @@ watch( mode, async m => {
 		if ( load === loadCount ) loading.value = false
 	}
 } )
+
+/** The model moved under its saved measurements (its height offset changed): draw them where they now are. Unsaved ones
+ *  were clicked before the move and stay as they are. */
+async function refreshSaved() {
+	const m = mode.value
+	const modelId = host.model.value?.id
+	if ( destroyed || !m || !modelId || !auth.user ) return
+	const load = ++loadCount
+	try {
+		const saved = ( await measurementsApi.measurements( modelId, modeInfo( m ).kind ) ).results
+		if ( destroyed || load !== loadCount || mode.value !== m ) return
+		for ( const entry of entries.value ) {
+			const fresh = entry.id === null ? undefined : saved.find( s => s.id === entry.id )
+			if ( !fresh ) continue
+			entry.erase()
+			const drawn = drawEntry( m, fresh.points.map( p => geodeticToEcef( p.longitude, p.latitude, p.height ) ), fresh )
+			entry.points = drawn.points
+			entry.text = drawn.text
+			entry.erase = drawn.erase
+			entry.name = fresh.name
+			entry.annotation = fresh.annotation
+		}
+		entries.value = [ ...entries.value ]
+	} catch ( e ) {
+		host.notify( `Could not refresh your measurements: ${e instanceof ApiError ? e.message : e}`, 'error' )
+	}
+}
+
+watch( () => props.revision, () => { void refreshSaved() } )
 
 onUnmounted( () => {
 	destroyed = true

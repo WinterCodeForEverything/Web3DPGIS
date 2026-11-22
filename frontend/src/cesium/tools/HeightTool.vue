@@ -2,12 +2,16 @@
 import { inject, onUnmounted, ref, watch } from 'vue'
 import { ApiError } from '@/api/http'
 import { modelsApi } from '@/api/models'
+import { labelStoreKey } from '@/labels/labelStore'
 import { setHeightOffset, mapViewerKey } from '../mapViewer'
 
-// Lift or lower the model to sit correctly on the ground; owners can save the offset.
+// Lift or lower the model to sit correctly on the ground; owners can save the offset. Everything placed on the model
+// (labels, measurements, flight paths) is stored in absolute positions, so the server moves it by the same amount; the
+// open viewer then reloads the labels and tells the other tools to reload through the context's modelRevision.
 const ctx = inject( mapViewerKey )!
-const saved = ctx.model.value.height_offset
-const offset = ref( saved )
+const labels = inject( labelStoreKey, null )
+const saved = ref( ctx.model.value.height_offset )
+const offset = ref( saved.value )
 const busy = ref( false )
 const error = ref( '' )
 
@@ -23,12 +27,22 @@ async function save() {
 	error.value = ''
 	try {
 		ctx.model.value = await modelsApi.updateModel( ctx.model.value.id, { height_offset: offset.value } )
-		ctx.notify( 'Height saved' )
+		saved.value = ctx.model.value.height_offset
+		ctx.modelRevision.value++
+		if ( labels ) {
+			void labels.reload().catch( () =>
+				ctx.notify( 'The labels could not be refreshed; reload the page to see them at the new height.', 'error' ) )
+		}
+		ctx.notify( 'Height saved; labels and measurements moved with the model' )
 	} catch ( e ) {
 		error.value = e instanceof ApiError ? e.message : String( e )
 	} finally {
 		busy.value = false
 	}
+}
+
+function reset() {
+	offset.value = saved.value
 }
 
 // leaving without saving puts the model back where it was
@@ -49,6 +63,6 @@ onUnmounted( () => {
 	<p v-if="error" class="error">{{ error }}</p>
 	<div class="row">
 		<button class="small primary" :disabled="busy || offset === ctx.model.value.height_offset" @click="save">Save</button>
-		<button class="small" @click="offset = saved">Reset</button>
+		<button class="small" @click="reset">Reset</button>
 	</div>
 </template>
