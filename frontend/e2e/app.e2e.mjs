@@ -163,13 +163,13 @@ try {
 	check( 'map viewer shows the model', ( await textOf( '.title' ) ).includes( 'E2E cube' ), await textOf( '.title' ) )
 	await shot( '1-viewer.png' )
 
-	// the Change map tool lists every base map and marks the one on screen
+	// the Change map tool shows every base map as an icon in its group, Cesium chosen
 	await clickText( 'Change map' )
-	await page.waitForSelector( '.panel .list li', { timeout: 10000 } )
-	const mapChoices = await page.$$eval( '.panel .list li', els => els.map( e => e.textContent.trim() ) )
-	const chosenMap = await textOf( '.panel .list li.selected' )
-	check( 'map viewer: Change map lists the seven base maps, Cesium chosen',
-		mapChoices.length === 7 && mapChoices[ 0 ].startsWith( 'Cesium' ) && chosenMap.startsWith( 'Cesium' ),
+	await page.waitForSelector( '.panel .segmented [role="radio"]', { timeout: 10000 } )
+	const mapChoices = await page.$$eval( '.panel .segmented [role="radio"]', els => els.map( e => e.textContent.trim() ) )
+	const chosenMap = await textOf( '.panel .mode strong' )
+	check( 'map viewer: Change map shows the seven base maps, Cesium chosen',
+		mapChoices.length === 7 && mapChoices[ 0 ] === 'Cesium' && chosenMap === 'Cesium',
 		mapChoices.join( ' | ' ) + ' → ' + chosenMap )
 	await page.click( '.panel button[aria-label="Close tool"]' )
 

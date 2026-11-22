@@ -31,5 +31,5 @@ export const MAP_TOOLS = defineTools( [
 	{ id: 'labels', title: 'Labels', icon: 'labels', component: LabelEditor, editOnly: true },
 	{ id: 'viewer', title: 'Viewer', icon: 'viewer', component: ViewerTool },
 	{ id: 'analysis', title: 'Analysis', icon: 'analyze', component: AnalysisTool },
-	{ id: 'map', title: 'Change map', icon: 'map', component: MapTool },
+	{ id: 'map', title: 'Change map', icon: 'baseMaps', component: MapTool },
 ] )

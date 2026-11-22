@@ -10,52 +10,88 @@ export function cesiumBaseLayer( env: MapSourceEnv = import.meta.env, ionToken?:
 	return Cesium.ImageryLayer.fromProviderAsync( cesiumProvider( env, ionToken ) )
 }
 
-function cesiumProvider( env: MapSourceEnv, ionToken?: string ): Promise<Cesium.ImageryProvider> {
-	const token = ( ionToken ?? '' ).trim() || envSetting( env, 'VITE_CESIUM_ION_TOKEN' )
-	if ( token ) {
-		Cesium.Ion.defaultAccessToken = token
-		return Cesium.IonImageryProvider.fromAssetId( 2 )
-	}
+function offlineProvider(): Promise<Cesium.ImageryProvider> {
 	return Cesium.TileMapServiceImageryProvider.fromUrl( Cesium.buildModuleUrl( 'Assets/Textures/NaturalEarthII' ) )
+}
+
+async function cesiumProvider( env: MapSourceEnv, ionToken?: string ): Promise<Cesium.ImageryProvider> {
+	const token = ( ionToken ?? '' ).trim() || envSetting( env, 'VITE_CESIUM_ION_TOKEN' )
+	if ( !token ) return offlineProvider()
+	Cesium.Ion.defaultAccessToken = token
+	try {
+		return await Cesium.IonImageryProvider.fromAssetId( 2 )
+	} catch ( e ) {
+		// a wrong or expired token, or no internet: the offline map rather than an empty globe
+		console.warn( 'Cesium World Imagery could not be loaded; using the offline map.', e )
+		return offlineProvider()
+	}
+}
+
+/** What one map choice adds to the viewer, built before anything on screen is touched. */
+interface BuiltMap {
+	layers: Cesium.ImageryLayer[]
+	tiles: Cesium.Cesium3DTileset | null
+}
+
+function discard( built: BuiltMap ) {
+	built.layers.forEach( layer => layer.destroy() )
+	built.tiles?.destroy()
 }
 
 export class MapLayers {
 	/** The map on screen; reactive so the panel follows a start-up restore. */
 	readonly current = shallowRef<MapSourceId>( DEFAULT_MAP_SOURCE )
 	private google: Cesium.Cesium3DTileset | null = null
+	// each show() takes a number; when a later one starts while this one loads, the later choice wins
+	private request = 0
 
 	constructor( private readonly viewer: Cesium.Viewer, private readonly env: MapSourceEnv = import.meta.env ) {}
 
-	/** Show a base map. Throws when it cannot be built, leaving the map on screen as it was. */
+	/** Show a base map. Throws when it cannot be built, leaving the map on screen as it was. A call overtaken by a
+	 *  later one while loading returns without changing anything. */
 	async show( id: MapSourceId ): Promise<void> {
+		const request = ++this.request
 		if ( id === this.current.value ) return
 		if ( !mapSourceAvailable( id, this.env ) ) throw new Error( `set ${ mapSource( id ).key } to use it` )
-		if ( mapSource( id ).kind === 'tiles' ) await this.showTiles()
-		else await this.showImagery( id )
+		const built = await this.build( id )
+		if ( request !== this.request || this.viewer.isDestroyed() ) {
+			discard( built )
+			return
+		}
+		if ( built.tiles ) {
+			this.removeTiles()
+			this.viewer.scene.primitives.add( built.tiles )
+			this.google = built.tiles
+			// Google's tiles carry their own ground; the plain globe would show through wherever that ground lies below it
+			this.viewer.scene.globe.show = false
+		} else {
+			this.removeTiles()
+			this.viewer.imageryLayers.removeAll( true )
+			for ( const layer of built.layers ) this.viewer.imageryLayers.add( layer )
+		}
 		this.current.value = id
 		this.viewer.scene.requestRender()
 	}
 
-	private async showImagery( id: MapSourceId ) {
-		// built before anything is removed, so a provider that fails to load leaves the current map alone
-		const layers = await this.imageryLayers( id )
-		this.removeTiles()
-		this.viewer.imageryLayers.removeAll( true )
-		for ( const layer of layers ) this.viewer.imageryLayers.add( layer )
-	}
-
-	private async showTiles() {
-		const tileset = await Cesium.createGooglePhotorealistic3DTileset( { key: envSetting( this.env, 'VITE_GOOGLE_MAPS_API_KEY' ) } )
-		this.removeTiles()
-		this.viewer.scene.primitives.add( tileset )
-		this.google = tileset
+	private async build( id: MapSourceId ): Promise<BuiltMap> {
+		if ( mapSource( id ).kind === 'tiles' ) {
+			const tiles = await Cesium.createGooglePhotorealistic3DTileset(
+				{ key: envSetting( this.env, 'VITE_GOOGLE_MAPS_API_KEY' ) },
+				// Google's terms require its attributions on screen
+				{ showCreditsOnScreen: true },
+			)
+			return { layers: [], tiles }
+		}
+		return { layers: await this.imageryLayers( id ), tiles: null }
 	}
 
 	private removeTiles() {
 		if ( !this.google ) return
+		// the collection only forgets it; its GPU resources are freed by destroying it
 		this.viewer.scene.primitives.remove( this.google )
 		this.google.destroy()
 		this.google = null
+		this.viewer.scene.globe.show = true
 	}
 
 	private async imageryLayers( id: MapSourceId ): Promise<Cesium.ImageryLayer[]> {
@@ -81,7 +117,7 @@ export class MapLayers {
 			case 'tianditu':
 				return this.tiandituLayers()
 			case 'google':
-				// a 3D layer, added by showTiles; it never replaces the imagery
+				// a 3D layer, built in build(); it never replaces the imagery
 				return []
 		}
 	}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_MAP_SOURCE, MAP_SOURCES, MAP_SOURCE_STORAGE_KEY, mapSource, mapSourceAvailable, rememberMapSource, storedMapSource } from './mapSources'
+import { ICONS } from '@/icons'
+import { DEFAULT_MAP_SOURCE, MAP_GROUPS, MAP_SOURCES, MAP_SOURCE_STORAGE_KEY, mapSource, mapSourceAvailable, rememberMapSource, storedMapSource } from './mapSources'
 
 function storage( initial: Record<string, string> = {} ) {
 	const data = new Map( Object.entries( initial ) )
@@ -12,9 +13,17 @@ function storage( initial: Record<string, string> = {} ) {
 const keys = { VITE_BING_MAPS_KEY: 'bing', VITE_GOOGLE_MAPS_API_KEY: 'google', VITE_TIANDITU_TOKEN: 'tianditu' }
 
 describe( 'map sources', () => {
-	it( 'lists the seven maps in toolbar order, Cesium first as the default', () => {
-		expect( MAP_SOURCES.map( s => s.id ) ).toEqual( [ 'cesium', 'osm', 'esri', 'carto', 'bing', 'google', 'tianditu' ] )
+	it( 'lists the seven maps group by group, Cesium first as the default', () => {
+		expect( MAP_SOURCES.map( s => s.id ) ).toEqual( [ 'cesium', 'esri', 'bing', 'tianditu', 'osm', 'carto', 'google' ] )
 		expect( MAP_SOURCES[ 0 ].id ).toBe( DEFAULT_MAP_SOURCE )
+		const groupOrder = MAP_SOURCES.map( s => MAP_GROUPS.indexOf( s.group ) )
+		expect( groupOrder ).toEqual( [ ...groupOrder ].sort() )
+	} )
+
+	it( 'gives every map its own icon', () => {
+		const icons = MAP_SOURCES.map( s => s.icon )
+		expect( new Set( icons ).size ).toBe( icons.length )
+		for ( const icon of icons ) expect( ICONS[ icon ] ).toBeTruthy()
 	} )
 
 	it( 'needs a key only for the maps that have one', () => {

@@ -2,15 +2,23 @@
 // choice. The keys are read at build time from VITE_* variables (see .env.example); a map whose key is missing stays
 // listed and is shown disabled in the Change map panel.
 
+import type { IconName } from '@/icons'
+
 export type MapSourceId = 'cesium' | 'osm' | 'esri' | 'carto' | 'bing' | 'google' | 'tianditu'
 
 /** Imagery is draped on the globe; a 3D tiles layer is geometry drawn over it (Google Photorealistic 3D Tiles). */
 export type MapSourceKind = 'imagery' | 'tiles'
 
+/** The groups the Change map panel lists the maps in, in this order. */
+export const MAP_GROUPS = [ 'Imagery', 'Street maps', '3D' ] as const
+export type MapGroup = typeof MAP_GROUPS[number]
+
 export interface MapSource {
 	id: MapSourceId
 	title: string
 	kind: MapSourceKind
+	group: MapGroup
+	icon: IconName
 	/** One line under the name in the panel. */
 	note: string
 	/** The build variable this map cannot work without, if any. */
@@ -22,15 +30,15 @@ export interface MapSourceEnv {
 	readonly [ name: string ]: unknown
 }
 
-/** In toolbar and panel order, Cesium first because it is the default. */
+/** In panel order, group by group; Cesium first because it is the default. */
 export const MAP_SOURCES: readonly MapSource[] = [
-	{ id: 'cesium', title: 'Cesium', kind: 'imagery', note: 'World imagery; the offline map without a token' },
-	{ id: 'osm', title: 'OpenStreetMap', kind: 'imagery', note: 'Community map' },
-	{ id: 'esri', title: 'Esri', kind: 'imagery', note: 'World Imagery' },
-	{ id: 'carto', title: 'CARTO', kind: 'imagery', note: 'Voyager' },
-	{ id: 'bing', title: 'Bing', kind: 'imagery', note: 'Aerial imagery', key: 'VITE_BING_MAPS_KEY' },
-	{ id: 'google', title: 'Google Photorealistic 3D Tiles', kind: 'tiles', note: '3D buildings, drawn over the base map', key: 'VITE_GOOGLE_MAPS_API_KEY' },
-	{ id: 'tianditu', title: 'Tianditu', kind: 'imagery', note: 'Imagery and labels, China', key: 'VITE_TIANDITU_TOKEN' },
+	{ id: 'cesium', title: 'Cesium', kind: 'imagery', group: 'Imagery', icon: 'globe', note: 'World imagery; the offline Natural Earth map without a token' },
+	{ id: 'esri', title: 'Esri', kind: 'imagery', group: 'Imagery', icon: 'satellite', note: 'World Imagery: satellite and aerial photos' },
+	{ id: 'bing', title: 'Bing', kind: 'imagery', group: 'Imagery', icon: 'aerial', note: 'Aerial imagery', key: 'VITE_BING_MAPS_KEY' },
+	{ id: 'tianditu', title: 'Tianditu', kind: 'imagery', group: 'Imagery', icon: 'placeNames', note: 'Imagery with place names, China', key: 'VITE_TIANDITU_TOKEN' },
+	{ id: 'osm', title: 'OpenStreetMap', kind: 'imagery', group: 'Street maps', icon: 'map', note: 'Community street map' },
+	{ id: 'carto', title: 'CARTO', kind: 'imagery', group: 'Street maps', icon: 'road', note: 'Voyager: a light street map' },
+	{ id: 'google', title: 'Google Photorealistic 3D Tiles', kind: 'tiles', group: '3D', icon: 'buildings', note: '3D buildings and ground; the model is drawn among them', key: 'VITE_GOOGLE_MAPS_API_KEY' },
 ]
 
 export const DEFAULT_MAP_SOURCE: MapSourceId = 'cesium'
