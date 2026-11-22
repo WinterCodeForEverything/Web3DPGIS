@@ -314,6 +314,11 @@ PIPELINE_MIN_FREE_SPACE = int( env( 'PIPELINE_MIN_FREE_SPACE', str( 1024 ** 3 ) 
 PIPELINE_MAX_RETRIES = int( env( 'PIPELINE_MAX_RETRIES', '3' ) )
 PIPELINE_RETRY_BACKOFF = int( env( 'PIPELINE_RETRY_BACKOFF', '30' ) )                              # seconds, doubled each time
 
+# Send only the origin (never the page path) to other sites. Django's default, 'same-origin', omits the Referer entirely
+# on cross-origin requests, and the map providers check a restricted key's allowed URLs against that Referer (Cesium ion
+# refuses a restricted token without one), so the browser would show no imagery.
+SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
+
 
 if not DEBUG:
 	SESSION_COOKIE_SECURE = env_bool('DJANGO_SECURE_COOKIES', True)
