@@ -19,3 +19,5 @@ media/recon/*
 e2e-artifacts/
 screenshot
 deploy
+documents
+.dsh
