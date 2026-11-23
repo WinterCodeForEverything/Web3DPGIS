@@ -90,9 +90,8 @@ export class MapLayers {
 
 	private removeTiles() {
 		if ( !this.google ) return
-		// the collection only forgets it; its GPU resources are freed by destroying it
+		// the collection destroys primitives it removes (destroyPrimitives), so destroy() must not be called as well
 		this.viewer.scene.primitives.remove( this.google )
-		this.google.destroy()
 		this.google = null
 		this.viewer.scene.globe.show = true
 	}
