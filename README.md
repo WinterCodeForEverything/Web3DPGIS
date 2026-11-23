@@ -138,9 +138,9 @@ OpenStreetMap, Esri and CARTO need no key. The others are switched on with a bui
 
 | Variable | Map |
 |---|---|
-| `VITE_CESIUM_ION_TOKEN` | Cesium World Imagery, from [ion.cesium.com/tokens](https://ion.cesium.com/tokens) |
-| `VITE_BING_MAPS_KEY` | Bing aerial imagery |
-| `VITE_GOOGLE_MAPS_API_KEY` | Google Photorealistic 3D Tiles (Map Tiles API) |
+| `VITE_CESIUM_ION_TOKEN` | Cesium World Imagery, from [ion.cesium.com/tokens](https://ion.cesium.com/tokens); also Bing aerial imagery and Google Photorealistic 3D Tiles when their own key is unset, since Cesium ion serves both |
+| `VITE_BING_MAPS_KEY` | Bing aerial imagery, from your own Bing Maps account, instead of the ion token |
+| `VITE_GOOGLE_MAPS_API_KEY` | Google Photorealistic 3D Tiles (Map Tiles API), instead of the ion token |
 | `VITE_TIANDITU_TOKEN` | Tianditu, from [console.tianditu.gov.cn](https://console.tianditu.gov.cn/) |
 
 A map without its key is listed but disabled, with the variable it needs. These are public browser keys: restrict them

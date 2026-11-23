@@ -21,8 +21,8 @@ export interface MapSource {
 	icon: IconName
 	/** One line under the name in the panel. */
 	note: string
-	/** The build variable this map cannot work without, if any. */
-	key?: string
+	/** The build variables that can switch this map on, in order of preference; none means it always works. */
+	keys?: readonly string[]
 }
 
 /** The build variables a map may need: `import.meta.env` in the app, a plain object in tests. */
@@ -34,11 +34,11 @@ export interface MapSourceEnv {
 export const MAP_SOURCES: readonly MapSource[] = [
 	{ id: 'cesium', title: 'Cesium', kind: 'imagery', group: 'Imagery', icon: 'globe', note: 'World imagery; the offline Natural Earth map without a token' },
 	{ id: 'esri', title: 'Esri', kind: 'imagery', group: 'Imagery', icon: 'satellite', note: 'World Imagery: satellite and aerial photos' },
-	{ id: 'bing', title: 'Bing', kind: 'imagery', group: 'Imagery', icon: 'aerial', note: 'Aerial imagery', key: 'VITE_BING_MAPS_KEY' },
-	{ id: 'tianditu', title: 'Tianditu', kind: 'imagery', group: 'Imagery', icon: 'placeNames', note: 'Imagery with place names, China', key: 'VITE_TIANDITU_TOKEN' },
+	{ id: 'bing', title: 'Bing', kind: 'imagery', group: 'Imagery', icon: 'aerial', note: 'Aerial imagery with labels', keys: [ 'VITE_BING_MAPS_KEY', 'VITE_CESIUM_ION_TOKEN' ] },
+	{ id: 'tianditu', title: 'Tianditu', kind: 'imagery', group: 'Imagery', icon: 'placeNames', note: 'Imagery with place names, China', keys: [ 'VITE_TIANDITU_TOKEN' ] },
 	{ id: 'osm', title: 'OpenStreetMap', kind: 'imagery', group: 'Street maps', icon: 'map', note: 'Community street map' },
 	{ id: 'carto', title: 'CARTO', kind: 'imagery', group: 'Street maps', icon: 'road', note: 'Voyager: a light street map' },
-	{ id: 'google', title: 'Google Photorealistic 3D Tiles', kind: 'tiles', group: '3D', icon: 'buildings', note: '3D buildings and ground; the model is drawn among them', key: 'VITE_GOOGLE_MAPS_API_KEY' },
+	{ id: 'google', title: 'Google Photorealistic 3D Tiles', kind: 'tiles', group: '3D', icon: 'buildings', note: '3D buildings and ground; the model is drawn among them', keys: [ 'VITE_GOOGLE_MAPS_API_KEY', 'VITE_CESIUM_ION_TOKEN' ] },
 ]
 
 export const DEFAULT_MAP_SOURCE: MapSourceId = 'cesium'
@@ -55,8 +55,13 @@ export function envSetting( env: MapSourceEnv, name: string ): string {
 }
 
 export function mapSourceAvailable( id: MapSourceId, env: MapSourceEnv ): boolean {
-	const key = mapSource( id ).key
-	return !key || envSetting( env, key ) !== ''
+	const keys = mapSource( id ).keys
+	return !keys || keys.some( key => envSetting( env, key ) !== '' )
+}
+
+/** The build variables to name when a map is off, e.g. "VITE_BING_MAPS_KEY or VITE_CESIUM_ION_TOKEN". */
+export function mapSourceKeyHint( id: MapSourceId ): string {
+	return ( mapSource( id ).keys ?? [] ).join( ' or ' )
 }
 
 /** The part of `localStorage` this needs; a fake object in tests. */

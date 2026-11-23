@@ -2,7 +2,7 @@
 // always remove the imagery layer or 3D tileset that the previous choice added.
 import * as Cesium from 'cesium'
 import { shallowRef } from 'vue'
-import { DEFAULT_MAP_SOURCE, envSetting, mapSource, mapSourceAvailable, type MapSourceEnv, type MapSourceId } from './mapSources'
+import { DEFAULT_MAP_SOURCE, envSetting, mapSourceAvailable, mapSourceKeyHint, type MapSourceEnv, type MapSourceId } from './mapSources'
 
 /** The Cesium base map as a layer for the Viewer constructor: Cesium World Imagery with an ion token, else the
  *  offline Natural Earth II map that ships with Cesium. */
@@ -52,7 +52,7 @@ export class MapLayers {
 	async show( id: MapSourceId ): Promise<void> {
 		const request = ++this.request
 		if ( id === this.current.value ) return
-		if ( !mapSourceAvailable( id, this.env ) ) throw new Error( `set ${ mapSource( id ).key } to use it` )
+		if ( !mapSourceAvailable( id, this.env ) ) throw new Error( `set ${ mapSourceKeyHint( id ) } to use it` )
 		const built = await this.build( id )
 		if ( request !== this.request || this.viewer.isDestroyed() ) {
 			discard( built )
@@ -74,9 +74,12 @@ export class MapLayers {
 	}
 
 	private async build( id: MapSourceId ): Promise<BuiltMap> {
-		if ( mapSource( id ).kind === 'tiles' ) {
+		if ( id === 'google' ) {
+			const key = envSetting( this.env, 'VITE_GOOGLE_MAPS_API_KEY' )
+			// without a Google key CesiumJS asks Cesium ion for the same tiles (asset 2275207), which the ion token opens
+			if ( !key ) this.useIonToken()
 			const tiles = await Cesium.createGooglePhotorealistic3DTileset(
-				{ key: envSetting( this.env, 'VITE_GOOGLE_MAPS_API_KEY' ) },
+				key ? { key } : {},
 				// Google's terms require its attributions on screen
 				{ showCreditsOnScreen: true },
 			)
@@ -110,16 +113,32 @@ export class MapLayers {
 					credit: '© OpenStreetMap contributors © CARTO',
 				} ) ) ]
 			case 'bing':
-				return [ new Cesium.ImageryLayer( await Cesium.BingMapsImageryProvider.fromUrl( 'https://dev.virtualearth.net', {
-					key: envSetting( this.env, 'VITE_BING_MAPS_KEY' ),
-					mapStyle: Cesium.BingMapsStyle.AERIAL,
-				} ) ) ]
+				return [ await this.bingLayer() ]
 			case 'tianditu':
 				return this.tiandituLayers()
 			case 'google':
 				// a 3D layer, built in build(); it never replaces the imagery
 				return []
 		}
+	}
+
+	/** Bing imagery: the Bing Maps key when the build has one, otherwise Cesium ion's Bing asset, which the ion token opens. */
+	private async bingLayer(): Promise<Cesium.ImageryLayer> {
+		const key = envSetting( this.env, 'VITE_BING_MAPS_KEY' )
+		if ( key ) {
+			return new Cesium.ImageryLayer( await Cesium.BingMapsImageryProvider.fromUrl( 'https://dev.virtualearth.net', {
+				key,
+				mapStyle: Cesium.BingMapsStyle.AERIAL_WITH_LABELS_ON_DEMAND,
+			} ) )
+		}
+		this.useIonToken()
+		return new Cesium.ImageryLayer( await Cesium.IonImageryProvider.fromAssetId( 3 ) )
+	}
+
+	/** Give Cesium's ion requests the token from the build; it is read by the providers that go through ion. */
+	private useIonToken() {
+		const token = envSetting( this.env, 'VITE_CESIUM_ION_TOKEN' )
+		if ( token ) Cesium.Ion.defaultAccessToken = token
 	}
 
 	/** Tianditu serves its imagery and its place names as two layers; without the second one the map has no labels. */

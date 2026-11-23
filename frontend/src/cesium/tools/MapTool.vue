@@ -36,7 +36,7 @@ async function choose( id: MapSourceId ) {
 	<div v-for="g in groups" :key="g.group" class="group">
 		<span class="muted small">{{ g.group }}</span>
 		<div class="segmented" role="radiogroup" :aria-label="`${ g.group } base maps`">
-			<IconButton v-for="s in g.sources" :key="s.id" :icon="s.icon" :label="s.available ? s.title : `${ s.title }: set ${ s.key }`" tip="below"
+			<IconButton v-for="s in g.sources" :key="s.id" :icon="s.icon" :label="s.available ? s.title : `${ s.title }: set ${ s.keys?.join( ' or ' ) }`" tip="below"
 				:class="{ on: chosen.id === s.id, loading: busy === s.id }" role="radio" :aria-checked="chosen.id === s.id"
 				:disabled="!s.available" @click="choose( s.id )" />
 		</div>

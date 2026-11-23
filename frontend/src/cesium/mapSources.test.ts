@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ICONS } from '@/icons'
-import { DEFAULT_MAP_SOURCE, MAP_GROUPS, MAP_SOURCES, MAP_SOURCE_STORAGE_KEY, mapSource, mapSourceAvailable, rememberMapSource, storedMapSource } from './mapSources'
+import { DEFAULT_MAP_SOURCE, MAP_GROUPS, MAP_SOURCES, MAP_SOURCE_STORAGE_KEY, mapSource, mapSourceAvailable, mapSourceKeyHint, rememberMapSource, storedMapSource } from './mapSources'
 
 function storage( initial: Record<string, string> = {} ) {
 	const data = new Map( Object.entries( initial ) )
@@ -32,6 +32,15 @@ describe( 'map sources', () => {
 		expect( mapSourceAvailable( 'bing', {} ) ).toBe( false )
 		expect( mapSourceAvailable( 'google', { VITE_GOOGLE_MAPS_API_KEY: '  key  ' } ) ).toBe( true )
 		expect( mapSourceAvailable( 'tianditu', { VITE_TIANDITU_TOKEN: '   ' } ) ).toBe( false )
+	} )
+
+	it( 'turns Bing and Google on with the Cesium ion token when their own key is unset', () => {
+		const ion = { VITE_CESIUM_ION_TOKEN: 'ion' }
+		expect( mapSourceAvailable( 'bing', ion ) ).toBe( true )
+		expect( mapSourceAvailable( 'google', ion ) ).toBe( true )
+		expect( mapSourceKeyHint( 'google' ) ).toBe( 'VITE_GOOGLE_MAPS_API_KEY or VITE_CESIUM_ION_TOKEN' )
+		expect( storedMapSource( storage( { [ MAP_SOURCE_STORAGE_KEY ]: 'google' } ), ion ) ).toBe( 'google' )
+		expect( mapSourceAvailable( 'tianditu', ion ) ).toBe( false )
 	} )
 
 	it( 'opens on the remembered map when this browser can still load it', () => {
