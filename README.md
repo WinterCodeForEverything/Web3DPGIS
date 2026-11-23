@@ -133,7 +133,7 @@ OpenStreetMap, Esri World Imagery, CARTO Voyager, Bing aerial imagery, Tianditu 
 Photorealistic 3D Tiles; the browser remembers the choice. Google Photorealistic 3D Tiles is 3D geometry drawn over the
 base map, not imagery.
 
-OpenStreetMap, Esri and CARTO need no key. The others are switched on with a build-time variable in `frontend/.env.local`
+OpenStreetMap and Esri need no key. The others are switched on with a build-time variable in `frontend/.env.local`
 (local development) or the server's `.env` before `npm run build` (the production scripts load it):
 
 | Variable | Map |
@@ -141,6 +141,7 @@ OpenStreetMap, Esri and CARTO need no key. The others are switched on with a bui
 | `VITE_CESIUM_ION_TOKEN` | Cesium World Imagery, from [ion.cesium.com/tokens](https://ion.cesium.com/tokens); also Bing aerial imagery and Google Photorealistic 3D Tiles when their own key is unset, since Cesium ion serves both |
 | `VITE_BING_MAPS_KEY` | Bing aerial imagery, from your own Bing Maps account, instead of the ion token |
 | `VITE_GOOGLE_MAPS_API_KEY` | Google Photorealistic 3D Tiles (Map Tiles API), instead of the ion token |
+| `VITE_CARTO_API_KEY` | CARTO Voyager, a free key from [carto.com/basemaps/apikey](https://carto.com/basemaps/apikey) |
 | `VITE_TIANDITU_TOKEN` | Tianditu, from [console.tianditu.gov.cn](https://console.tianditu.gov.cn/) |
 
 A map without its key is listed but disabled, with the variable it needs. These are public browser keys: restrict them

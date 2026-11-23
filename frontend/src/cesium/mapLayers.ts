@@ -105,9 +105,9 @@ export class MapLayers {
 			case 'esri':
 				return [ new Cesium.ImageryLayer( await Cesium.ArcGisMapServerImageryProvider.fromUrl( 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer' ) ) ]
 			case 'carto':
+				// CARTO stopped serving these tiles without a key; without one it returns "API KEY REQUIRED" placeholders
 				return [ new Cesium.ImageryLayer( new Cesium.UrlTemplateImageryProvider( {
-					url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
-					subdomains: [ 'a', 'b', 'c', 'd' ],
+					url: `https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=${ encodeURIComponent( envSetting( this.env, 'VITE_CARTO_API_KEY' ) ) }`,
 					maximumLevel: 20,
 					credit: '© OpenStreetMap contributors © CARTO',
 				} ) ) ]

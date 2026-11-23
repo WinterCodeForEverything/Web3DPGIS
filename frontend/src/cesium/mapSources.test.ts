@@ -32,6 +32,8 @@ describe( 'map sources', () => {
 		expect( mapSourceAvailable( 'bing', {} ) ).toBe( false )
 		expect( mapSourceAvailable( 'google', { VITE_GOOGLE_MAPS_API_KEY: '  key  ' } ) ).toBe( true )
 		expect( mapSourceAvailable( 'tianditu', { VITE_TIANDITU_TOKEN: '   ' } ) ).toBe( false )
+		expect( mapSourceAvailable( 'carto', {} ) ).toBe( false )
+		expect( mapSourceAvailable( 'carto', { VITE_CARTO_API_KEY: 'key' } ) ).toBe( true )
 	} )
 
 	it( 'turns Bing and Google on with the Cesium ion token when their own key is unset', () => {

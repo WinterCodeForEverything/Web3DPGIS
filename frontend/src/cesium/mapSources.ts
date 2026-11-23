@@ -37,7 +37,7 @@ export const MAP_SOURCES: readonly MapSource[] = [
 	{ id: 'bing', title: 'Bing', kind: 'imagery', group: 'Imagery', icon: 'aerial', note: 'Aerial imagery with labels', keys: [ 'VITE_BING_MAPS_KEY', 'VITE_CESIUM_ION_TOKEN' ] },
 	{ id: 'tianditu', title: 'Tianditu', kind: 'imagery', group: 'Imagery', icon: 'placeNames', note: 'Imagery with place names, China', keys: [ 'VITE_TIANDITU_TOKEN' ] },
 	{ id: 'osm', title: 'OpenStreetMap', kind: 'imagery', group: 'Street maps', icon: 'map', note: 'Community street map' },
-	{ id: 'carto', title: 'CARTO', kind: 'imagery', group: 'Street maps', icon: 'road', note: 'Voyager: a light street map' },
+	{ id: 'carto', title: 'CARTO', kind: 'imagery', group: 'Street maps', icon: 'road', note: 'Voyager: a light street map', keys: [ 'VITE_CARTO_API_KEY' ] },
 	{ id: 'google', title: 'Google Photorealistic 3D Tiles', kind: 'tiles', group: '3D', icon: 'buildings', note: '3D buildings and ground; the model is drawn among them', keys: [ 'VITE_GOOGLE_MAPS_API_KEY', 'VITE_CESIUM_ION_TOKEN' ] },
 ]
 
