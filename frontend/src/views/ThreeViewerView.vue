@@ -12,12 +12,16 @@ import { threeMeasureHost } from '@/three/measuring'
 import { ModelViewer } from '@/three/ModelViewer'
 import { MEMORY_LIMIT_MESSAGE } from '@/viewerChoice'
 import { MODEL_TOOLS } from '@/three/tools'
+import ViewerCornerControls from '@/three/ViewerCornerControls.vue'
+import ViewerHelp from '@/three/ViewerHelp.vue'
 import IconButton from '@/components/IconButton.vue'
 import ToolDock from '@/components/ToolDock.vue'
 
 const props = defineProps<{ id: number }>()
 
+const page = ref<HTMLDivElement>()
 const container = ref<HTMLDivElement>()
+const fullscreen = ref( false )
 const model = shallowRef<Model3D | null>( null )
 const viewer = shallowRef<ModelViewer | null>( null )
 const progress = ref( 0 )
@@ -38,6 +42,23 @@ function notify( message: string, kind: 'info' | 'error' = 'info' ) {
 	toastTimer = window.setTimeout( () => { toast.value = null }, 4000 )
 }
 
+function resetView() {
+	viewer.value?.resetView()
+}
+
+function syncFullscreen() {
+	fullscreen.value = document.fullscreenElement === page.value
+}
+
+async function toggleFullscreen() {
+	try {
+		if ( document.fullscreenElement ) await document.exitFullscreen()
+		else await page.value?.requestFullscreen()
+	} catch ( e ) {
+		notify( `Could not switch to full screen: ${e instanceof Error ? e.message : e}`, 'error' )
+	}
+}
+
 // labels use the same store, editor and popup as the map viewer; only drawing and picking are three.js-specific
 const labels = createLabelStore( props.id )
 provide( labelStoreKey, labels )
@@ -46,6 +67,7 @@ provide( labelHostKey, threeLabelHost( viewer, model, notify ) )
 provide( measureHostKey, threeMeasureHost( viewer, model, notify ) )
 
 onMounted( async () => {
+	document.addEventListener( 'fullscreenchange', syncFullscreen )
 	try {
 		model.value = await modelsApi.model( props.id )
 		if ( model.value.status !== 'ready' || !model.value.tileset_url ) {
@@ -68,6 +90,8 @@ onMounted( async () => {
 
 onBeforeUnmount( () => {
 	activeTool.value = null
+	document.removeEventListener( 'fullscreenchange', syncFullscreen )
+	if ( document.fullscreenElement === page.value ) void document.exitFullscreen().catch( () => {} )
 	removeLabels?.()
 	viewer.value?.dispose()
 	window.clearTimeout( toastTimer )
@@ -79,15 +103,17 @@ watch( wireframe, on => viewer.value?.setWireframe( on ) )
 </script>
 
 <template>
-	<div class="viewer-page">
+	<div ref="page" class="viewer-page">
 		<div ref="container" class="stage" />
 
 		<ToolDock v-if="viewer" v-model:active="activeTool" :tools="MODEL_TOOLS" :model="model" label="View options and tools">
-			<IconButton icon="resetView" label="Reset view" @click="viewer.resetView()" />
 			<IconButton icon="rotate" label="Rotate" :on="autoRotate" @click="autoRotate = !autoRotate" />
 			<IconButton icon="grid" label="Grid" :on="grid" @click="grid = !grid" />
 			<IconButton icon="wireframe" label="Wireframe" :on="wireframe" @click="wireframe = !wireframe" />
 		</ToolDock>
+
+		<ViewerHelp v-if="viewer" />
+		<ViewerCornerControls v-if="viewer" :reset-view="resetView" :fullscreen="fullscreen" :toggle-fullscreen="toggleFullscreen" />
 
 		<LabelPopup v-if="viewer" />
 
@@ -95,7 +121,6 @@ watch( wireframe, on => viewer.value?.setWireframe( on ) )
 			Loading model… {{ Math.round( progress * 100 ) }}%
 			<div class="progress"><div :style="{ width: progress * 100 + '%' }" /></div>
 		</div>
-		<p v-if="viewer" class="hint">Drag to rotate · right-drag to pan · scroll to zoom</p>
 
 		<div v-if="model" class="title">
 			<strong>{{ model.name }}</strong>
@@ -108,10 +133,10 @@ watch( wireframe, on => viewer.value?.setWireframe( on ) )
 
 <style scoped>
 .viewer-page { position: relative; height: 100%; }
+.viewer-page:fullscreen { width: 100%; height: 100%; }
 .stage { position: absolute; inset: 0; overflow: hidden; }
 .loading { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 2; width: 220px; text-align: center;
 	background: rgba(27, 31, 39, 0.85); color: #fff; padding: 10px 14px; border-radius: 6px; font-size: 14px; display: flex; flex-direction: column; gap: 8px; }
-.hint { position: absolute; bottom: 30px; right: 12px; margin: 0; z-index: 2; color: #c8ccd4; font-size: 13px; }
 .title { position: absolute; bottom: 30px; left: 12px; z-index: 2; background: rgba(27, 31, 39, 0.75); color: #fff; padding: 4px 10px; border-radius: 6px; font-size: 14px; }
 .title .muted { color: #c8ccd4; }
 .overlay { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); z-index: 3; }
