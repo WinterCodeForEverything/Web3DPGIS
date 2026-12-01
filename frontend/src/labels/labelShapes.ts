@@ -26,7 +26,7 @@ export interface KindInfo {
 const VERTICES = 'Right-click to finish.'
 const ROUND = 'Click the centre, then a point on the edge.'
 const RECTANGLE = 'Click two corners along one side, then a point on the opposite side.'
-const EXTRUDE = 'Right-click to end the base. Move the pointer to set the height, then right-click to finish.'
+const EXTRUDE = 'Right-click to end the base. Move the pointer over the model to set the height, then right-click to finish.'
 
 export const KINDS: KindInfo[] = [
 	{ id: 'point', title: 'Point', icon: 'pin', group: 'Point', hint: 'Click the model to place a label.', clicks: 1, minimum: 1 },
@@ -37,8 +37,8 @@ export const KINDS: KindInfo[] = [
 	{ id: 'wall', title: 'Wall', icon: 'wall', group: '3D', hint: `Click points along the foot of the wall. ${EXTRUDE}`, minimum: 2, hasHeight: true },
 	{ id: 'cuboid', title: 'Polyhedron', icon: 'polyhedron', group: '3D', hint: `Click the corners of the base polygon. ${EXTRUDE}`, minimum: 3, hasHeight: true },
 	{ id: 'sphere', title: 'Sphere', icon: 'sphere', group: '3D', hint: ROUND, clicks: 2, minimum: 2 },
-	{ id: 'cylinder', title: 'Cylinder', icon: 'cylinder', group: '3D', hint: 'Click the centre of the base, then a point on its edge. Move the pointer to set the height, then right-click to finish.', clicks: 2, minimum: 2, hasHeight: true },
-	{ id: 'cone', title: 'Cone', icon: 'cone', group: '3D', hint: 'Click the centre of the base, then a point on its edge. Move the pointer to set the height, then right-click to finish.', clicks: 2, minimum: 2, hasHeight: true },
+	{ id: 'cylinder', title: 'Cylinder', icon: 'cylinder', group: '3D', hint: 'Click the centre of the base, then a point on its edge. Move the pointer over the model to set the height, then right-click to finish.', clicks: 2, minimum: 2, hasHeight: true },
+	{ id: 'cone', title: 'Cone', icon: 'cone', group: '3D', hint: 'Click the centre of the base, then a point on its edge. Move the pointer over the model to set the height, then right-click to finish.', clicks: 2, minimum: 2, hasHeight: true },
 ]
 
 export const kindInfo = ( id: LabelKind ) => KINDS.find( k => k.id === id )!
@@ -112,10 +112,10 @@ export function geometryFromClicks( kind: LabelKind, clicks: Vec3[], height: num
 	return { ...base, position: boundsCentre( clicks ), points: clicks, radius: 0 }
 }
 
-/** The height a pointer moved vertically gives: moving it up (a smaller screen y) raises the shape. In 0.1 m steps,
- *  never below 0.1 m. metresPerPixel comes from the viewer (LabelHost.metresPerPixel). */
-export function heightFromDrag( startHeight: number, startY: number, pointerY: number, metresPerPixel: number ): number {
-	const height = startHeight + ( startY - pointerY ) * metresPerPixel
+/** The height a label gets from the point under the pointer: how far that point stands above the base's height. In
+ *  0.1 m steps, never below 0.1 m. The pointer is over the model or terrain, so its meeting point gives the height. */
+export function heightFromPick( baseHeight: number, picked: Vec3 ): number {
+	const height = ecefToGeodetic( picked ).height - baseHeight
 	return Math.max( 0.1, Math.round( height * 10 ) / 10 )
 }
 

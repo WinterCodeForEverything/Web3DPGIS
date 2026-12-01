@@ -82,15 +82,11 @@ export function threeLabelHost( viewer: ShallowRef<ModelViewer | null>, model: S
 				return p ? v.localToEcef( p ) : null
 			}
 			const stops = [
-				v.onClick( e => { const p = pointAt( e ); if ( p ) input.click( p, e.clientY ) } ),
-				v.onClick( e => input.finish( e.clientY ), 2 ),
-				v.onPointerMove( e => input.move( pointAt( e ), e.clientY ) ),
+				v.onClick( e => { const p = pointAt( e ); if ( p ) input.click( p ) } ),
+				v.onClick( () => input.finish(), 2 ),
+				v.onPointerMove( e => input.move( pointAt( e ) ) ),
 			]
 			return () => stops.forEach( stop => stop() )
-		},
-		metresPerPixel( at ) {
-			const v = viewer.value
-			return v ? v.metresPerPixel( at ) : 0.01
 		},
 		draw( shapes ) {
 			const v = viewer.value

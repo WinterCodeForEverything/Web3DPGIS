@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { boundsCentre, distance, ecefToGeodetic, enuBasis, geodeticToEcef, type Vec3 } from '@/geo/geometry'
-import { defaultName, describeLabel, draftShapes, geometryFromClicks, heightFromDrag, labelGeometry, labelInput, iconAnchor, rectangleCorners, shapesOf } from './labelShapes'
+import { defaultName, describeLabel, draftShapes, geometryFromClicks, heightFromPick, labelGeometry, labelInput, iconAnchor, rectangleCorners, shapesOf } from './labelShapes'
 
 const base = geodeticToEcef( 113.26, 23.13, 10 )
 function at( e: number, n: number, u = 0 ): Vec3 {
@@ -117,10 +117,11 @@ describe( 'label shapes', () => {
 		expect( geometryFromClicks( 'rectangle', clicks.slice( 0, 2 ), 6, '#ff0000' ) ).toBeNull()
 	} )
 
-	it( 'the height follows the pointer vertically, from the height it had when the base was finished', () => {
-		expect( heightFromDrag( 10, 400, 300, 0.1 ) ).toBeCloseTo( 20, 6 )      // 100 px up
-		expect( heightFromDrag( 10, 400, 500, 0.1 ) ).toBeCloseTo( 0.1, 6 )     // down, but never below 0.1 m
-		expect( heightFromDrag( 10, 400, 395, 0.1 ) ).toBeCloseTo( 10.5, 6 )    // 5 px up, in 0.1 m steps
-		expect( heightFromDrag( 0.1, 200, 100, 0.01 ) ).toBeCloseTo( 1.1, 6 )   // a close camera: one metre
+	it( 'the height comes from the point under the pointer, measured above the base', () => {
+		const baseHeight = ecefToGeodetic( base ).height
+		expect( heightFromPick( baseHeight, at( 0, 0, 6 ) ) ).toBeCloseTo( 6, 6 )
+		expect( heightFromPick( baseHeight, at( 10, 10, 4 ) ) ).toBeCloseTo( 4, 6 )
+		expect( heightFromPick( baseHeight, at( 0, 0, -3 ) ) ).toBe( 0.1 )    // below the base: the smallest height
+		expect( heightFromPick( baseHeight, at( 0, 0, 6.04 ) ) ).toBe( 6 )    // in 0.1 m steps
 	} )
 } )

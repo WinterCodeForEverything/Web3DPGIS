@@ -67,32 +67,13 @@ export function cesiumLabelHost( ctx: MapViewerContext ): LabelHost {
 				const p = pickPoint( viewer, position )
 				return p ? toVec3( p ) : null
 			}
-			// right-click starts the height step from where the pointer was last seen
-			let lastY = viewer.scene.canvas.clientHeight / 2
 			handler.setInputAction( ( e: { position: Cesium.Cartesian2 } ) => {
 				const p = pointAt( e.position )
-				if ( p ) input.click( p, e.position.y )
+				if ( p ) input.click( p )
 			}, Cesium.ScreenSpaceEventType.LEFT_CLICK )
-			handler.setInputAction( ( e: { endPosition: Cesium.Cartesian2 } ) => {
-				lastY = e.endPosition.y
-				input.move( pointAt( e.endPosition ), lastY )
-			}, Cesium.ScreenSpaceEventType.MOUSE_MOVE )
-			handler.setInputAction( ( e: { position?: Cesium.Cartesian2 } ) => input.finish( e.position?.y ?? lastY ), Cesium.ScreenSpaceEventType.RIGHT_CLICK )
+			handler.setInputAction( ( e: { endPosition: Cesium.Cartesian2 } ) => input.move( pointAt( e.endPosition ) ), Cesium.ScreenSpaceEventType.MOUSE_MOVE )
+			handler.setInputAction( () => input.finish(), Cesium.ScreenSpaceEventType.RIGHT_CLICK )
 			return () => { if ( !handler.isDestroyed() ) handler.destroy() }
-		},
-		metresPerPixel( at ) {
-			const viewer = ctx.viewer
-			const pixels = Math.max( 1, viewer.scene.canvas.clientHeight )
-			const frustum = viewer.camera.frustum
-			if ( frustum instanceof Cesium.PerspectiveFrustum ) {
-				const distance = Cesium.Cartesian3.distance( viewer.camera.positionWC, new Cesium.Cartesian3( ...at ) )
-				return 2 * Math.tan( ( frustum.fovy ?? Cesium.Math.toRadians( 60 ) ) / 2 ) * distance / pixels
-			}
-			if ( frustum instanceof Cesium.OrthographicFrustum ) {
-				const vertical = frustum.width && frustum.aspectRatio ? frustum.width / frustum.aspectRatio : 1
-				return vertical / pixels
-			}
-			return 0.01
 		},
 		draw( shapes ) {
 			const viewer = ctx.viewer
