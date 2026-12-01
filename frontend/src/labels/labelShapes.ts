@@ -26,6 +26,7 @@ export interface KindInfo {
 const VERTICES = 'Right-click to finish.'
 const ROUND = 'Click the centre, then a point on the edge.'
 const RECTANGLE = 'Click two corners along one side, then a point on the opposite side.'
+const EXTRUDE = 'Right-click to end the base. Move the pointer to set the height, then right-click to finish.'
 
 export const KINDS: KindInfo[] = [
 	{ id: 'point', title: 'Point', icon: 'pin', group: 'Point', hint: 'Click the model to place a label.', clicks: 1, minimum: 1 },
@@ -33,11 +34,11 @@ export const KINDS: KindInfo[] = [
 	{ id: 'polygon', title: 'Polygon', icon: 'polygon', group: '2D', hint: `Click the corners. ${VERTICES}`, minimum: 3 },
 	{ id: 'rectangle', title: 'Rectangle', icon: 'rectangle', group: '2D', hint: RECTANGLE, clicks: 3, minimum: 3 },
 	{ id: 'circle', title: 'Circle', icon: 'circle', group: '2D', hint: ROUND, clicks: 2, minimum: 2 },
-	{ id: 'wall', title: 'Wall', icon: 'wall', group: '3D', hint: `Click points along the foot of the wall. ${VERTICES}`, minimum: 2, hasHeight: true },
-	{ id: 'cuboid', title: 'Cuboid', icon: 'cuboid', group: '3D', hint: `${RECTANGLE} These are the corners of its base.`, clicks: 3, minimum: 3, hasHeight: true },
+	{ id: 'wall', title: 'Wall', icon: 'wall', group: '3D', hint: `Click points along the foot of the wall. ${EXTRUDE}`, minimum: 2, hasHeight: true },
+	{ id: 'cuboid', title: 'Polyhedron', icon: 'polyhedron', group: '3D', hint: `Click the corners of the base polygon. ${EXTRUDE}`, minimum: 3, hasHeight: true },
 	{ id: 'sphere', title: 'Sphere', icon: 'sphere', group: '3D', hint: ROUND, clicks: 2, minimum: 2 },
-	{ id: 'cylinder', title: 'Cylinder', icon: 'cylinder', group: '3D', hint: `Click the centre of the base, then a point on its edge.`, clicks: 2, minimum: 2, hasHeight: true },
-	{ id: 'cone', title: 'Cone', icon: 'cone', group: '3D', hint: `Click the centre of the base, then a point on its edge.`, clicks: 2, minimum: 2, hasHeight: true },
+	{ id: 'cylinder', title: 'Cylinder', icon: 'cylinder', group: '3D', hint: 'Click the centre of the base, then a point on its edge. Move the pointer to set the height, then right-click to finish.', clicks: 2, minimum: 2, hasHeight: true },
+	{ id: 'cone', title: 'Cone', icon: 'cone', group: '3D', hint: 'Click the centre of the base, then a point on its edge. Move the pointer to set the height, then right-click to finish.', clicks: 2, minimum: 2, hasHeight: true },
 ]
 
 export const kindInfo = ( id: LabelKind ) => KINDS.find( k => k.id === id )!
@@ -54,8 +55,8 @@ function above( p: Vec3, by: number ): Vec3 {
 /** The size a round label gets from its two clicks: the horizontal distance, or the straight-line one for a sphere. */
 const radiusOf = ( kind: LabelKind, centre: Vec3, edge: Vec3 ) => kind === 'sphere' ? distance( centre, edge ) : triangle( centre, edge ).horizontal
 
-/** Rectangles and cuboids: drawn from three clicks, kept as the four corners of a (base) rectangle. */
-const isRectangular = ( kind: LabelKind ) => kind === 'rectangle' || kind === 'cuboid'
+/** Rectangles: drawn from three clicks, kept as the four corners of a rectangle. */
+const isRectangular = ( kind: LabelKind ) => kind === 'rectangle'
 
 /**
  * The corners of a horizontal rectangle at a's height: a and b are two corners along one side (b is brought to a's height),
@@ -105,8 +106,17 @@ export function geometryFromClicks( kind: LabelKind, clicks: Vec3[], height: num
 		if ( clicks.length < 2 ) return null
 		return { ...base, position: clicks[0], points: [], radius: radiusOf( kind, clicks[0], clicks[1] ) }
 	}
+	// a polyhedron is extruded from its base polygon
+	if ( kind === 'cuboid' && clicks.length < 3 ) return null
 	if ( clicks.length < 2 ) return null
 	return { ...base, position: boundsCentre( clicks ), points: clicks, radius: 0 }
+}
+
+/** The height a pointer moved vertically gives: moving it up (a smaller screen y) raises the shape. In 0.1 m steps,
+ *  never below 0.1 m. metresPerPixel comes from the viewer (LabelHost.metresPerPixel). */
+export function heightFromDrag( startHeight: number, startY: number, pointerY: number, metresPerPixel: number ): number {
+	const height = startHeight + ( startY - pointerY ) * metresPerPixel
+	return Math.max( 0.1, Math.round( height * 10 ) / 10 )
 }
 
 /**
@@ -179,15 +189,32 @@ export function shapesOf( g: LabelGeometry ): Shape[] {
 	}
 }
 
-/** The drawing while a label is being clicked: the clicked points, and the shape as it would be with the cursor clicked. */
-export function draftShapes( kind: LabelKind, clicks: Vec3[], cursor: Vec3 | null, height: number, color: string ): Shape[] {
+/** The drawing while a label is being clicked: the clicked points, and the shape as it would be with the cursor clicked
+ *  next. For a shape with a height, before `extrude` (the height step) only its base is drawn. */
+export function draftShapes( kind: LabelKind, clicks: Vec3[], cursor: Vec3 | null, height: number, color: string, extrude = true ): Shape[] {
 	const marks: Shape[] = clicks.map( at => ( { type: 'mark', at } ) )
 	const points = cursor ? [ ...clicks, cursor ] : clicks
-	// a polygon, rectangle or cuboid with only two points so far is still a line: its first side
-	if ( ( kind === 'polygon' || isRectangular( kind ) ) && points.length === 2 ) return [ ...marks, { type: 'line', points, color: color as ShapeColor } ]
+	const tint = color as ShapeColor
+	if ( !extrude && kindInfo( kind ).hasHeight ) return [ ...marks, ...baseShapes( kind, points, tint ) ]
+	// a polygon, rectangle or polyhedron with only two points so far is still a line: its first side
+	if ( ( kind === 'polygon' || kind === 'rectangle' || kind === 'cuboid' ) && points.length === 2 ) return [ ...marks, { type: 'line', points, color: tint } ]
 	const g = geometryFromClicks( kind, points, height, color )
 	if ( !g || kind === 'point' ) return marks
 	return [ ...marks, ...shapesOf( g ) ]
+}
+
+/** The base of a shape that will be extruded, while its corners are being picked. */
+function baseShapes( kind: LabelKind, points: Vec3[], color: ShapeColor ): Shape[] {
+	if ( kind === 'wall' ) return points.length >= 2 ? [ { type: 'line', points, color } ] : []
+	if ( kind === 'cuboid' ) {
+		if ( points.length === 2 ) return [ { type: 'line', points, color } ]
+		if ( points.length >= 3 ) return [ { type: 'polygon', points, color }, { type: 'line', points: [ ...points, points[0] ], color } ]
+		return []
+	}
+	if ( kind === 'cylinder' || kind === 'cone' ) {
+		return points.length >= 2 ? [ { type: 'circle', centre: points[0], radius: radiusOf( kind, points[0], points[1] ), color } ] : []
+	}
+	return []
 }
 
 /** A rectangle's side lengths, e.g. "20.00 m × 10.00 m". */
@@ -201,7 +228,7 @@ export function describeLabel( g: LabelGeometry ): string {
 		case 'polyline': return `${title} · ${formatLength( polylineLength( g.points ) )}`
 		case 'polygon': return `${title} · ${formatArea( polygonArea( g.points ) )}`
 		case 'rectangle': return `${title} · ${sides( g.points )}`
-		case 'cuboid': return `${title} · ${sides( g.points )} · height ${formatLength( g.height )}`
+		case 'cuboid': return `${title} · base ${formatArea( polygonArea( g.points ) )} · height ${formatLength( g.height )}`
 		case 'wall': return `${title} · ${formatLength( polylineLength( g.points ) )} long · height ${formatLength( g.height )}`
 		case 'circle': case 'sphere': return `${title} · radius ${formatLength( g.radius )}`
 		case 'cylinder': case 'cone': return `${title} · radius ${formatLength( g.radius )} · height ${formatLength( g.height )}`

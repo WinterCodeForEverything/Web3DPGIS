@@ -21,7 +21,8 @@ class LabelIcon( models.Model ):
 
 class Label( models.Model ):
 	"""A named marker or shape on a model: a point, a 2D shape (polyline, polygon, rectangle, circle) or a 3D one (wall,
-	cuboid, sphere, cylinder, cone). See labels.geometry for how each kind uses `position`, `geometry`, `radius` and `height`."""
+	a polyhedron, sphere, cylinder, cone). See labels.geometry for how each kind uses `position`, `geometry`, `radius` and
+	`height`."""
 
 	class Kind( models.TextChoices ):
 		POINT = 'point', 'Point'
@@ -30,6 +31,7 @@ class Label( models.Model ):
 		RECTANGLE = 'rectangle', 'Rectangle'
 		CIRCLE = 'circle', 'Circle'
 		WALL = 'wall', 'Wall'
+		# the editor calls this Polyhedron: any base polygon, extruded by its height; the stored value stays 'cuboid'
 		CUBOID = 'cuboid', 'Cuboid'
 		SPHERE = 'sphere', 'Sphere'
 		CYLINDER = 'cylinder', 'Cylinder'

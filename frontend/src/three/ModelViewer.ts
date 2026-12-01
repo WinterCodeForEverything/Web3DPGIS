@@ -3,7 +3,7 @@
 import { TilesRenderer } from '3d-tiles-renderer'
 import { GLTFExtensionsPlugin, ImplicitTilingPlugin, ReorientationPlugin } from '3d-tiles-renderer/plugins'
 import {
-	Box3, Color, DirectionalLight, GridHelper, Group, HemisphereLight, Material, Matrix4, Mesh, NeutralToneMapping, PerspectiveCamera,
+	Box3, Color, DirectionalLight, GridHelper, Group, HemisphereLight, Material, MathUtils, Matrix4, Mesh, NeutralToneMapping, PerspectiveCamera,
 	PMREMGenerator, Raycaster, Scene, Sphere, Vector2, Vector3, WebGLRenderer, type Object3D,
 } from 'three'
 import type { GeoPoint } from '@/api/types'
@@ -170,6 +170,13 @@ export class ModelViewer {
 	localToEcef( v: Vector3 ): Vec3 {
 		this.tiles.group.updateMatrix()
 		return v.clone().applyMatrix4( new Matrix4().copy( this.tiles.group.matrix ).invert() ).toArray() as Vec3
+	}
+
+	/** How many metres one screen pixel covers at this point, for adjusting a height with the pointer. */
+	metresPerPixel( at: Vec3 ): number {
+		const distance = this.camera.position.distanceTo( this.ecefToLocal( at ) )
+		const pixels = Math.max( 1, this.renderer.domElement.clientHeight )
+		return 2 * Math.tan( MathUtils.degToRad( this.camera.fov / 2 ) ) * distance / pixels
 	}
 
 	/** The scene point at a longitude/latitude/height. */

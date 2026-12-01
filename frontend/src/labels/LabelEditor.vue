@@ -2,18 +2,19 @@
 import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ApiError } from '@/api/http'
 import IconButton from '@/components/IconButton.vue'
-import type { Vec3 } from '@/geo/geometry'
+import { boundsCentre, type Vec3 } from '@/geo/geometry'
 import { labelsApi } from '@/labels/labelsApi'
 import type { LabelIcon, LabelKind } from '@/labels/labelsApi'
 import { DEFAULT_ICON_URL } from './defaultIcon'
 import { labelHostKey } from './labelHost'
-import { DEFAULT_COLOR, KINDS, defaultName, draftShapes, geometryFromClicks, kindInfo, labelInput } from './labelShapes'
+import { DEFAULT_COLOR, KINDS, defaultName, draftShapes, geometryFromClicks, heightFromDrag, kindInfo, labelInput } from './labelShapes'
 import { labelStoreKey } from './labelStore'
 
 // Add labels to the model (owner only): points, 2D shapes and 3D shapes, each with an icon (on the point, at the centre
-// of a 2D shape, on top of a 3D one). Choosing a kind adds one label of it: once its last point is clicked it is saved
-// under a default name ("Circle 3"), the choice is cleared, and its details panel opens for a name and properties.
-// Works in any viewer that provides a LabelHost.
+// of a 2D shape, on top of a 3D one). Choosing a kind adds one label of it: once its shape is finished it is saved under a
+// default name ("Circle 3"), the choice is cleared, and its details panel opens for a name and properties.
+// A wall, polyhedron, cylinder or cone is extruded: its base is clicked first; then moving the pointer up or down sets
+// the height, and a right-click saves the label. Works in any viewer that provides a LabelHost.
 const host = inject( labelHostKey )!
 const store = inject( labelStoreKey )!
 
@@ -26,6 +27,11 @@ const icons = ref<LabelIcon[]>( [] )
 const iconId = ref<number | null>( null )
 const color = ref( DEFAULT_COLOR )
 const height = ref( 10 )
+// after the base of a wall, polyhedron, cylinder or cone: the pointer's vertical movement sets the height
+const heightMode = ref( false )
+let heightStartY = 0
+let heightStartHeight = 0
+let heightScale = 0.01
 const error = ref( '' )
 const uploading = ref( false )
 
@@ -62,14 +68,38 @@ let eraseDraft = () => {}
 
 function redraw() {
 	eraseDraft()
-	eraseDraft = kind.value && clicks.length ? host.draw( draftShapes( kind.value, clicks, cursor, height.value, color.value ) ) : () => {}
+	const k = kind.value
+	if ( !k || !clicks.length ) { eraseDraft = () => {}; return }
+	// before the height step only the base is drawn, so the shape grows when its height starts
+	const extrude = heightMode.value || !kindInfo( k ).hasHeight
+	eraseDraft = host.draw( draftShapes( k, clicks, cursor, height.value, color.value, extrude ) )
 }
 
 function resetDraft() {
+	heightMode.value = false
 	clicks = []
 	cursor = null
 	redraw()
 }
+
+/** The base is done: from here the pointer's vertical movement sets the height, and a right-click saves the label. */
+function beginHeight( screenY: number ) {
+	const k = kind.value
+	if ( !k || !clicks.length ) return
+	heightMode.value = true
+	heightStartY = screenY
+	heightStartHeight = height.value
+	const scale = host.metresPerPixel( boundsCentre( clicks ) )
+	heightScale = Number.isFinite( scale ) && scale > 0 ? scale : 0.01
+	cursor = null
+	redraw()
+}
+
+/** What to do next: pick the base of the shape, or move the pointer to set its height. */
+const hint = computed( () => {
+	if ( heightMode.value ) return 'Move the pointer up or down to set the height, then right-click to finish.'
+	return info.value ? `Adding a ${ info.value.title.toLowerCase() }: ${ info.value.hint }` : 'Choose a kind of label above, then click the model to add it.'
+} )
 
 /** The label's last point was clicked: save it, clear the choice of kind and open the new label's details panel. */
 async function save( k: LabelKind ) {
@@ -78,6 +108,7 @@ async function save( k: LabelKind ) {
 	eraseDraft()
 	const erase = g ? host.draw( draftShapes( k, clicks, null, height.value, color.value ) ) : () => {}
 	eraseDraft = () => {}
+	heightMode.value = false
 	clicks = []
 	cursor = null
 	kind.value = null
@@ -94,24 +125,35 @@ async function save( k: LabelKind ) {
 }
 
 const stopListening = host.listen( {
-	click( p ) {
+	click( p, screenY ) {
 		const k = kind.value
-		if ( !k ) return
+		if ( !k || heightMode.value ) return
 		clicks.push( p )
-		if ( clicks.length === kindInfo( k ).clicks ) void save( k )
-		else redraw()
+		if ( clicks.length === kindInfo( k ).clicks ) {
+			// cylinders and cones take their base in two clicks; the height follows with the pointer
+			if ( kindInfo( k ).hasHeight ) beginHeight( screenY )
+			else void save( k )
+		} else redraw()
 	},
-	move( p ) {
-		if ( !kind.value || !clicks.length ) return
+	move( p, screenY ) {
+		if ( heightMode.value ) {
+			height.value = heightFromDrag( heightStartHeight, heightStartY, screenY, heightScale )
+			return
+		}
+		if ( !kind.value || !clicks.length || !p ) return
 		cursor = p
 		redraw()
 	},
-	finish() {
+	finish( screenY ) {
 		const k = kind.value
 		if ( !k || !clicks.length ) return
+		if ( heightMode.value ) { void save( k ); return }
 		const { clicks: needed, minimum } = kindInfo( k )
-		if ( needed === undefined && clicks.length >= minimum ) void save( k )
-		else resetDraft()
+		if ( needed === undefined && clicks.length >= minimum ) {
+			// a wall or polyhedron: the right-click ends its base and starts the height step
+			if ( kindInfo( k ).hasHeight ) beginHeight( screenY )
+			else void save( k )
+		} else resetDraft()
 	},
 } )
 onUnmounted( () => {
@@ -159,9 +201,9 @@ async function removeAll() {
 	</div>
 	<div v-if="kind && kind !== 'point'" class="row">
 		<label class="field">Colour <input v-model="color" type="color" class="swatch" /></label>
-		<label v-if="info?.hasHeight" class="field">Height (m) <input v-model.number="height" type="number" min="0.1" step="0.5" class="number" /></label>
+		<label v-if="info?.hasHeight" class="field">Height (m) <input v-model.number="height" type="number" min="0.1" step="0.5" class="number" :disabled="heightMode" /></label>
 	</div>
-	<p class="hint" :class="{ active: info }">{{ info ? `Adding a ${info.title.toLowerCase()}: ${info.hint}` : 'Choose a kind of label above, then click the model to add it.' }}</p>
+	<p class="hint" :class="{ active: info }">{{ hint }}</p>
 	<p v-if="error" class="error">{{ error }}</p>
 	<p class="muted small">{{ store.labels.value.length }} labels on this model. Click a label to see or edit its properties.</p>
 	<button v-if="store.labels.value.length" class="small danger" @click="removeAll">Delete all labels</button>

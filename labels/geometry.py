@@ -3,7 +3,8 @@
   point                          a marker at `position`
   polyline, polygon, wall        vertices in `geometry` (LineString Z, or Polygon Z with the ring closed); `position`
                                  is where the name is shown, by default the middle of the vertices
-  rectangle, cuboid              the four corners of the (base) rectangle in `geometry`, as a Polygon Z
+  rectangle                      the four corners of the rectangle in `geometry`, as a Polygon Z
+  cuboid                         the corners of its base polygon in `geometry`, as a Polygon Z; `height` extrudes it
   circle, sphere, cylinder, cone centred on `position` (the base centre for cylinders and cones), sized by `radius`
 
 `height` is how far a wall, cuboid, cylinder or cone rises above its base, in metres.
@@ -11,7 +12,7 @@
 from django.contrib.gis.geos import LineString, Point, Polygon
 
 # kind: ( fewest vertices, most vertices ), for kinds drawn through a list of vertices
-VERTEX_COUNTS = { 'polyline': ( 2, 1000 ), 'polygon': ( 3, 1000 ), 'rectangle': ( 4, 4 ), 'wall': ( 2, 1000 ), 'cuboid': ( 4, 4 ) }
+VERTEX_COUNTS = { 'polyline': ( 2, 1000 ), 'polygon': ( 3, 1000 ), 'rectangle': ( 4, 4 ), 'wall': ( 2, 1000 ), 'cuboid': ( 3, 1000 ) }
 NEEDS_RADIUS = { 'circle', 'sphere', 'cylinder', 'cone' }
 NEEDS_HEIGHT = { 'wall', 'cuboid', 'cylinder', 'cone' }
 # kinds whose vertices are a closed outline

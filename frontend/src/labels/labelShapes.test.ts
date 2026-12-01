@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { distance, ecefToGeodetic, enuBasis, geodeticToEcef, type Vec3 } from '@/geo/geometry'
-import { defaultName, describeLabel, draftShapes, geometryFromClicks, labelGeometry, labelInput, iconAnchor, rectangleCorners, shapesOf } from './labelShapes'
+import { boundsCentre, distance, ecefToGeodetic, enuBasis, geodeticToEcef, type Vec3 } from '@/geo/geometry'
+import { defaultName, describeLabel, draftShapes, geometryFromClicks, heightFromDrag, labelGeometry, labelInput, iconAnchor, rectangleCorners, shapesOf } from './labelShapes'
 
 const base = geodeticToEcef( 113.26, 23.13, 10 )
 function at( e: number, n: number, u = 0 ): Vec3 {
@@ -94,21 +94,33 @@ describe( 'label shapes', () => {
 		expect( distance( rectangleCorners( base, at( 20, 0 ), at( 5, -4 ) )[2], at( 20, -4 ) ) ).toBeLessThan( 0.01 )
 	} )
 
-	it( 'rectangles and cuboids take three clicks, are saved as four corners and describe their sides', () => {
+	it( 'a rectangle takes three clicks as four corners; a polyhedron takes a base polygon and a height', () => {
 		const clicks = [ base, at( 20, 0 ), at( 0, 10 ) ]
 		const rect = geometryFromClicks( 'rectangle', clicks, 6, '#ff0000' )!
 		expect( rect.points ).toHaveLength( 4 )
 		expect( describeLabel( rect ) ).toBe( 'Rectangle · 20.00 m × 10.00 m' )
 		expect( iconAnchor( rect ).standing ).toBe( false )
 		expect( labelInput( 1, '', null, rect ) ).not.toHaveProperty( 'height' )
+
 		const cuboid = geometryFromClicks( 'cuboid', clicks, 6, '#ff0000' )!
-		expect( describeLabel( cuboid ) ).toBe( 'Cuboid · 20.00 m × 10.00 m · height 6.00 m' )
+		expect( cuboid.points ).toHaveLength( 3 )
+		expect( describeLabel( cuboid ) ).toMatch( /^Polyhedron · base .+ · height 6\.00 m$/ )
 		expect( shapesOf( cuboid ) ).toEqual( [ { type: 'box', points: cuboid.points, height: 6, color: '#ff0000' } ] )
-		expect( distance( iconAnchor( cuboid ).at, at( 10, 5, 6 ) ) ).toBeLessThan( 0.01 )
+		expect( iconAnchor( cuboid ).standing ).toBe( true )
+		expect( heightOf( iconAnchor( cuboid ).at ) - heightOf( boundsCentre( cuboid.points ) ) ).toBeCloseTo( 6, 2 )
 		expect( labelInput( 1, '', null, cuboid ) ).toMatchObject( { kind: 'cuboid', height: 6 } )
-		// while clicking: the first side is a line, then the whole shape follows the cursor
+		// the base needs three corners; while picking it only the base is drawn, then the extruded shape follows the height
+		expect( geometryFromClicks( 'cuboid', clicks.slice( 0, 2 ), 6, '#ff0000' ) ).toBeNull()
 		expect( draftShapes( 'cuboid', [ base ], at( 20, 0 ), 6, '#ff0000' ).map( s => s.type ) ).toEqual( [ 'mark', 'line' ] )
-		expect( draftShapes( 'cuboid', clicks.slice( 0, 2 ), at( 0, 10 ), 6, '#ff0000' ).map( s => s.type ) ).toEqual( [ 'mark', 'mark', 'box' ] )
+		expect( draftShapes( 'cuboid', clicks, null, 6, '#ff0000', false ).map( s => s.type ) ).toEqual( [ 'mark', 'mark', 'mark', 'polygon', 'line' ] )
+		expect( draftShapes( 'cuboid', clicks, null, 6, '#ff0000', true ).map( s => s.type ) ).toEqual( [ 'mark', 'mark', 'mark', 'box' ] )
 		expect( geometryFromClicks( 'rectangle', clicks.slice( 0, 2 ), 6, '#ff0000' ) ).toBeNull()
+	} )
+
+	it( 'the height follows the pointer vertically, from the height it had when the base was finished', () => {
+		expect( heightFromDrag( 10, 400, 300, 0.1 ) ).toBeCloseTo( 20, 6 )      // 100 px up
+		expect( heightFromDrag( 10, 400, 500, 0.1 ) ).toBeCloseTo( 0.1, 6 )     // down, but never below 0.1 m
+		expect( heightFromDrag( 10, 400, 395, 0.1 ) ).toBeCloseTo( 10.5, 6 )    // 5 px up, in 0.1 m steps
+		expect( heightFromDrag( 0.1, 200, 100, 0.01 ) ).toBeCloseTo( 1.1, 6 )   // a close camera: one metre
 	} )
 } )

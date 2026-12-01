@@ -93,7 +93,7 @@ class LabelShapeTests( ModelTestBase ):
 		self.assertEqual( r.status_code, 201, r.data )
 		self.assertEqual( Label.objects.get().geometry.geom_type, 'LineString' )
 
-	def test_rectangle_and_cuboid_take_four_corners( self ):
+	def test_rectangle_takes_four_corners_and_a_polyhedron_its_base_polygon( self ):
 		corners = self.corners + [ { 'longitude': 113.26, 'latitude': 23.1302, 'height': 10 } ]
 		r = self.post( kind = 'rectangle', points = self.corners )
 		self.assertEqual( r.data['points'], [ 'A rectangle label takes 4 points.' ] )
@@ -101,9 +101,15 @@ class LabelShapeTests( ModelTestBase ):
 		self.assertEqual( r.status_code, 201, r.data )
 		self.assertEqual( Label.objects.get( pk = r.data['id'] ).geometry.geom_type, 'Polygon' )
 		self.assertEqual( r.data['points'], corners )
-		self.assertIn( 'height', self.post( kind = 'cuboid', points = corners ).data )
-		r = self.post( kind = 'cuboid', points = corners, height = 12 )
-		self.assertEqual( ( r.status_code, r.data['height'] ), ( 201, 12 ) )
+		# the cuboid kind is the polyhedron: a base polygon of three or more corners, extruded by its height
+		self.assertEqual( self.post( kind = 'cuboid', points = self.corners[:2], height = 12 ).data['points'],
+			[ 'A cuboid label takes 3 to 1000 points.' ] )
+		self.assertIn( 'height', self.post( kind = 'cuboid', points = self.corners ).data )
+		for base in ( self.corners[:3], corners ):
+			r = self.post( kind = 'cuboid', points = base, height = 12 )
+			self.assertEqual( r.status_code, 201, r.data )
+			self.assertEqual( ( len( r.data['points'] ), r.data['height'] ), ( len( base ), 12 ) )
+			self.assertEqual( Label.objects.get( pk = r.data['id'] ).geometry.geom_type, 'Polygon' )
 
 	def test_round_shapes_need_a_centre_and_their_sizes( self ):
 		centre = self.corners[0]
