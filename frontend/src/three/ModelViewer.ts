@@ -3,7 +3,7 @@
 import { TilesRenderer } from '3d-tiles-renderer'
 import { GLTFExtensionsPlugin, ImplicitTilingPlugin, ReorientationPlugin } from '3d-tiles-renderer/plugins'
 import {
-	Box3, Color, DirectionalLight, GridHelper, Group, HemisphereLight, Material, MathUtils, Matrix4, Mesh, NeutralToneMapping, PerspectiveCamera,
+	Box3, Color, DirectionalLight, GridHelper, Group, HemisphereLight, Material, Matrix4, Mesh, NeutralToneMapping, PerspectiveCamera,
 	PMREMGenerator, Raycaster, Scene, Sphere, Vector2, Vector3, WebGLRenderer, type Object3D,
 } from 'three'
 import type { GeoPoint } from '@/api/types'
@@ -172,13 +172,6 @@ export class ModelViewer {
 		return v.clone().applyMatrix4( new Matrix4().copy( this.tiles.group.matrix ).invert() ).toArray() as Vec3
 	}
 
-	/** How many metres one screen pixel covers at this point, for adjusting a height with the pointer. */
-	metresPerPixel( at: Vec3 ): number {
-		const distance = this.camera.position.distanceTo( this.ecefToLocal( at ) )
-		const pixels = Math.max( 1, this.renderer.domElement.clientHeight )
-		return 2 * Math.tan( MathUtils.degToRad( this.camera.fov / 2 ) ) * distance / pixels
-	}
-
 	/** The scene point at a longitude/latitude/height. */
 	geoToLocal( p: GeoPoint ): Vector3 {
 		const ecef = this.tiles.ellipsoid.getCartographicToPosition( p.latitude / DEG, p.longitude / DEG, p.height ?? 0, new Vector3() )
@@ -271,6 +264,8 @@ export class ModelViewer {
 		this.dirty = false
 		this.camera.updateMatrixWorld()
 		this.tiles.update()
+		// a tileset can finish without reporting tiles-load-end: finish as soon as it is complete and has content
+		if ( !this.fitted && this.tiles.loadProgress >= 1 && this.tiles.group.children.length ) this.finishLoading()
 		this.renderer.render( this.scene, this.camera )
 		this.overlay.render( this.scene, this.camera )
 		this.events.onProgress?.( this.tiles.loadProgress )
@@ -294,31 +289,37 @@ export class ModelViewer {
 			this.bounds.applyMatrix4( this.tiles.group.matrixWorld )
 			this.resetView()
 		}
-		// some tilesets (e.g. 3D Tiles 1.1 multiple contents) load nothing here and never report tiles-load-end
+		// Some tilesets (e.g. 3D Tiles 1.1 multiple contents) never report tiles-load-end, and a load-end can arrive
+		// before the last model is in the scene. Watch progress as well, so the loading panel cannot stay at 100%.
 		let idleChecks = 0
+		let fitAttempts = 0
 		this.watchdog = window.setInterval( () => {
 			if ( this.fitted ) return window.clearInterval( this.watchdog )
-			idleChecks = this.tiles.loadProgress === 1 && this.tiles.group.children.length === 0 ? idleChecks + 1 : 0
-			if ( idleChecks < 3 ) return
+			if ( this.tiles.loadProgress < 1 ) { idleChecks = 0; return }
+			if ( this.tiles.group.children.length ) {
+				this.finishLoading()
+				if ( this.fitted ) return
+				// content is there but nothing to frame (an empty scene): still end the loading state
+				if ( ++fitAttempts >= 12 ) { this.fitted = true; this.events.onReady?.() }
+				return
+			}
+			idleChecks += 1
+			if ( idleChecks < 12 ) return
 			window.clearInterval( this.watchdog )
 			this.events.onError?.( 'this tileset has no content the 3D model viewer can show. Try the Map (GIS) viewer.' )
-		}, 2000 )
+		}, 500 )
 	}
 
 	private onModelLoaded = ( { scene }: { scene: Object3D } ) => {
 		if ( this.wireframe ) scene.traverse( object => this.applyWireframe( object ) )
+		// the first model can be the last thing to arrive: end loading even if no tiles-load-end follows
+		if ( this.tiles.loadProgress >= 1 ) this.finishLoading()
 	}
 
 	private onTilesLoadStart = () => { this.loading = true }
 
-	private onTilesLoaded = () => {
-		this.loading = false
-		this.events.onProgress?.( 1 )
-		// tiles the view needed were refused, or dropped after loading, because the cache is full
-		if ( !this.memoryLimited && this.tiles.lruCache.isFull() ) {
-			this.memoryLimited = true
-			this.events.onMemoryLimit?.()
-		}
+	/** Frame the model and end the loading state once its content is in the scene. Safe to call more than once. */
+	private finishLoading = () => {
 		if ( this.fitted ) return
 		// the loaded geometry is tighter than the tileset's bounding volume: frame it and put the grid under it
 		const box = new Box3().setFromObject( this.tiles.group )
@@ -331,6 +332,17 @@ export class ModelViewer {
 		this.grid.position.set( this.bounds.center.x, box.min.y, this.bounds.center.z )
 		this.resetView()
 		this.events.onReady?.()
+	}
+
+	private onTilesLoaded = () => {
+		this.loading = false
+		this.events.onProgress?.( 1 )
+		// tiles the view needed were refused, or dropped after loading, because the cache is full
+		if ( !this.memoryLimited && this.tiles.lruCache.isFull() ) {
+			this.memoryLimited = true
+			this.events.onMemoryLimit?.()
+		}
+		this.finishLoading()
 	}
 
 	private onLoadError = ( { tile, error }: { tile: unknown; error: Error } ) => {
