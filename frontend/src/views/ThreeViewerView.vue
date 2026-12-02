@@ -15,6 +15,7 @@ import { MODEL_TOOLS } from '@/three/tools'
 import { saveModelThumbnail } from '@/thumbnails'
 import ViewerCornerControls from '@/three/ViewerCornerControls.vue'
 import ViewerHelp from '@/three/ViewerHelp.vue'
+import AppIcon from '@/components/AppIcon.vue'
 import IconButton from '@/components/IconButton.vue'
 import ToolDock from '@/components/ToolDock.vue'
 
@@ -136,6 +137,11 @@ watch( wireframe, on => viewer.value?.setWireframe( on ) )
 		</div>
 		<div v-if="error" class="overlay card"><p class="error">{{ error }}</p><RouterLink to="/">Back to models</RouterLink></div>
 		<div v-if="toast" class="toast" :class="toast.kind" role="status">{{ toast.message }}</div>
+
+		<a class="source" href="https://github.com/WinterCodeForEverything/Web3DPGIS" target="_blank" rel="noopener noreferrer"
+			aria-label="Source code on GitHub" title="Source code on GitHub">
+			<AppIcon name="github" :size="20" />
+		</a>
 	</div>
 </template>
 
@@ -150,4 +156,9 @@ watch( wireframe, on => viewer.value?.setWireframe( on ) )
 .overlay { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); z-index: 3; }
 .toast { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); z-index: 4; padding: 8px 14px; border-radius: 6px; background: rgba(27, 31, 39, 0.9); color: #fff; font-size: 14px; }
 .toast.error { background: var(--danger); }
+/* the project's source link, in the bottom-left like the Cesium credit in the map viewer */
+.source { position: absolute; left: 12px; bottom: 6px; z-index: 2; display: flex; align-items: center; padding: 4px;
+	border-radius: 4px; color: #fff; opacity: 0.65; transition: opacity 0.15s ease, background-color 0.15s ease; }
+.source:hover { opacity: 1; background: rgba(255, 255, 255, 0.12); }
+.source:focus-visible { outline: 2px solid var(--ds-primary-focus); outline-offset: 2px; opacity: 1; }
 </style>

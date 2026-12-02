@@ -45,6 +45,8 @@ export const ICONS = {
 	cone: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 3L5 18M12 3l7 15"/><path d="M5 18c0 1.7 3.1 3 7 3s7-1.3 7-3s-3.1-3-7-3s-7 1.3-7 3"/></g>',
 	rectangle: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3 6h18v12H3z"/></g>',
 	cuboid: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M4 8l8-4l8 4v9l-8 4l-8-4z"/><path d="M4 8l8 4l8-4M12 12v9"/></g>',
+	// links
+	github: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2c2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2a4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0c-2.4-1.6-3.5-1.3-3.5-1.3a4.2 4.2 0 0 0-.1 3.2a4.6 4.6 0 0 0-1.3 3.2c0 4.6 2.7 5.7 5.5 6c-.6.6-.6 1.2-.5 2v3.5"/>',
 	polyhedron: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 3l8 5v8l-8 5l-8-5V8z"/><path d="M4 8l8 5l8-5M12 13v8"/></g>',
 } as const
 
