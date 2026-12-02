@@ -29,6 +29,15 @@ class LabelTests( ModelTestBase ):
 		self.assertEqual( ( label.position.x, label.position.y, label.position.z ), ( 113.2601, 23.1302, 21.5 ) )
 		self.assertEqual( label.properties, { 'floor': 2 } )
 
+	def test_properties_keep_the_order_they_were_added_in( self ):
+		self.payload['properties'] = { 'Description': 'Castle', 'Source': 'Sketchfab', 'Z': 1 }
+		r = self.as_user( self.alice ).post( '/api/v1/labels/', self.payload, format = 'json' )
+		self.assertEqual( r.status_code, 201, r.data )
+		expected = [ 'Description', 'Source', 'Z' ]
+		self.assertEqual( list( r.data['properties'] ), expected )
+		# PostgreSQL's jsonb would return them sorted by key length instead
+		self.assertEqual( list( Label.objects.get().properties ), expected )
+
 	def test_others_cannot_label_my_model( self ):
 		r = self.as_user( self.bob ).post( '/api/v1/labels/', self.payload, format = 'json' )
 		self.assertEqual( r.status_code, 400 )

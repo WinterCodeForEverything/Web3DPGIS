@@ -4,6 +4,30 @@ from django.core.files.storage import storages
 from catalog.models import Model3D
 
 
+class OrderedJSONField( models.JSONField ):
+	"""A JSON column whose object keys keep the order they were written in: PostgreSQL's jsonb sorts them, json does not."""
+
+	def db_type( self, connection ):
+		if connection.vendor == 'postgresql':
+			return 'json'
+		return super().db_type( connection )
+
+	def from_db_value( self, value, expression, connection ):
+		# psycopg already loads a json column into a dict/list/number; jsonb (and other databases) give text
+		if value is None or not isinstance( value, str ):
+			return value
+		return super().from_db_value( value, expression, connection )
+
+	def get_db_prep_value( self, value, connection, prepared = False ):
+		if not prepared:
+			value = self.get_prep_value( value )
+		if connection.vendor == 'postgresql':
+			# Django's PostgreSQL backend adapts JSON with Jsonb, which sorts the keys; Json keeps them in order
+			from psycopg.types.json import Json
+			return Json( value )
+		return super().get_db_prep_value( value, connection, prepared = True )
+
+
 def label_icon_storage():
 	"""Where icon images are kept: assets/label-icons/ with local storage, the bucket's label/ prefix with S3 (settings.STORAGES)."""
 	return storages['label_icons']
@@ -48,7 +72,8 @@ class Label( models.Model ):
 	radius = models.FloatField( null = True, blank = True )
 	height = models.FloatField( null = True, blank = True )
 	color = models.CharField( max_length = 7, default = '#1e90ff' )
-	properties = models.JSONField( default = dict, blank = True )
+	# the order of the keys is the order the properties were added in
+	properties = OrderedJSONField( default = dict, blank = True )
 
 	class Meta:
 		ordering = [ 'id' ]
