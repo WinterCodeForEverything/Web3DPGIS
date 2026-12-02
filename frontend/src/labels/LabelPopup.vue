@@ -109,8 +109,15 @@ async function remove() {
 </template>
 
 <style scoped>
-.popup { position: absolute; top: 12px; right: 12px; width: 300px; z-index: 3; border: 1px solid var(--ds-hairline);
+.popup { position: absolute; top: 12px; right: 12px; width: min( 380px, calc( 100vw - 24px ) ); max-height: calc( 100% - 24px );
+	overflow-y: auto; z-index: 3; border: 1px solid var(--ds-hairline);
 	border-radius: var(--ds-rounded-lg); padding: 17px; display: flex; flex-direction: column; gap: 8px; }
+.popup header strong { overflow-wrap: anywhere; }
+/* a property value (a URL, a long description) wraps inside the panel instead of widening the table past it */
+.data { table-layout: fixed; }
+.data th, .data td { box-sizing: border-box; }
+.data th { width: 30%; overflow-wrap: anywhere; }
+.data td { width: 70%; overflow-wrap: anywhere; word-break: break-word; }
 .swatch { width: 36px; height: 26px; padding: 2px; }
 .small { font-size: 13px; }
 </style>
