@@ -10,6 +10,11 @@ export const modelsApi = {
 		request<Model3D>( 'PATCH', `/models/${id}/`, changes ),
 	deleteModel: ( id: number ) => request<void>( 'DELETE', `/models/${id}/` ),
 	reprocess: ( id: number ) => request<Job>( 'POST', `/models/${id}/reprocess/` ),
+	setThumbnail: ( id: number, image: Blob ) => {
+		const form = new FormData()
+		form.append( 'image', image, 'thumbnail.jpg' )
+		return request<Model3D>( 'POST', `/models/${id}/thumbnail/`, form )
+	},
 	uploadModel: ( form: FormData, onProgress: ( f: number ) => void ) => upload<Model3D>( '/models/', form, onProgress ),
 	job: ( id: number ) => request<Job>( 'GET', `/jobs/${id}/` ),
 }

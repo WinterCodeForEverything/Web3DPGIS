@@ -6,6 +6,7 @@ from django.db import transaction
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import permissions, serializers, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 
 from core.api_fields import GeoPointField
@@ -79,6 +80,16 @@ class Model3DCreateSerializer( Model3DSerializer ):
 		return model
 
 
+class ThumbnailUploadSerializer( serializers.Serializer ):
+	"""A snapshot from a viewer, used as the thumbnail of a model that has none."""
+	image = serializers.ImageField()
+
+	def validate_image( self, value ):
+		if value.size > 2 * 1024 * 1024:
+			raise serializers.ValidationError( 'The thumbnail must be smaller than 2 MB.' )
+		return value
+
+
 class Model3DViewSet( viewsets.ModelViewSet ):
 	"""3D models. Uploading creates the model and starts background processing."""
 	permission_classes = [ permissions.IsAuthenticatedOrReadOnly, IsOwnerOrReadOnly ]
@@ -98,6 +109,17 @@ class Model3DViewSet( viewsets.ModelViewSet ):
 		# a new height offset moves the model's labels, measurements and flight paths with it: all of it or none
 		with transaction.atomic():
 			serializer.save()
+
+	@extend_schema( request = ThumbnailUploadSerializer, responses = { 200: Model3DSerializer } )
+	@action( detail = True, methods = [ 'post' ], parser_classes = [ MultiPartParser, FormParser ] )
+	def thumbnail( self, request, pk = None ):
+		"""Store a viewer's snapshot as the model's thumbnail when it has none; an existing thumbnail is never replaced."""
+		model = self.get_object()
+		if not model.thumbnail:
+			serializer = ThumbnailUploadSerializer( data = request.data )
+			serializer.is_valid( raise_exception = True )
+			model.thumbnail.save( f'{model.pk}-view.jpg', serializer.validated_data['image'], save = True )
+		return Response( Model3DSerializer( model, context = self.get_serializer_context() ).data )
 
 	@extend_schema( request = None, responses = { 202: JobSerializer, 409: OpenApiResponse( description = 'The model already has a job in progress' ) } )
 	@action( detail = True, methods = [ 'post' ] )

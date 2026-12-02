@@ -12,6 +12,7 @@ import { threeMeasureHost } from '@/three/measuring'
 import { ModelViewer } from '@/three/ModelViewer'
 import { MEMORY_LIMIT_MESSAGE } from '@/viewerChoice'
 import { MODEL_TOOLS } from '@/three/tools'
+import { saveModelThumbnail } from '@/thumbnails'
 import ViewerCornerControls from '@/three/ViewerCornerControls.vue'
 import ViewerHelp from '@/three/ViewerHelp.vue'
 import IconButton from '@/components/IconButton.vue'
@@ -46,6 +47,13 @@ function resetView() {
 	viewer.value?.resetView()
 }
 
+/** The owner's first view of a model without a thumbnail stores one, so the model list can show it. */
+async function autoThumbnail() {
+	if ( !model.value || !viewer.value ) return
+	const updated = await saveModelThumbnail( model.value, () => viewer.value!.snapshot() )
+	if ( updated ) model.value = updated
+}
+
 function syncFullscreen() {
 	fullscreen.value = document.fullscreenElement === page.value
 }
@@ -77,7 +85,7 @@ onMounted( async () => {
 		viewer.value = new ModelViewer( container.value!, model.value.tileset_url, {
 			heightOffset: model.value.height_offset,
 			onProgress: fraction => { progress.value = fraction },
-			onReady: () => { ready.value = true },
+			onReady: () => { ready.value = true; void autoThumbnail() },
 			onMemoryLimit: () => notify( MEMORY_LIMIT_MESSAGE ),
 			onError: message => { error.value = `Could not load the model: ${message}` },
 		} )

@@ -11,6 +11,8 @@ import { createLabelStore, labelStoreKey } from '@/labels/labelStore'
 import { cesiumLabelHost, drawLabels } from '@/cesium/labelLayer'
 import MapCornerControls from '@/cesium/MapCornerControls.vue'
 import { MapLayers } from '@/cesium/mapLayers'
+import { canvasSnapshot } from '@/canvasSnapshot'
+import { saveModelThumbnail } from '@/thumbnails'
 import { DEFAULT_MAP_SOURCE, mapSource, storedMapSource } from '@/cesium/mapSources'
 import { createMapViewer, currentPose, fromGeoPoint, loadTileset, mapViewerKey, poseOrientation, type MapViewerContext } from '@/cesium/mapViewer'
 import type { CameraPose } from '@/cesium/flightPathsApi'
@@ -58,6 +60,23 @@ async function restoreMap( maps: MapLayers ) {
 	}
 }
 
+/** A snapshot of the first view becomes the thumbnail when the owner opens a model that has none. */
+async function autoThumbnail( viewer: Cesium.Viewer, tileset: Cesium.Cesium3DTileset ) {
+	const updated = await saveModelThumbnail( model.value, async () => {
+		// let the first tiles draw; a large model may still stream, which is fine for a thumbnail
+		await new Promise<void>( resolve => {
+			let timer = 0
+			let remove = () => {}
+			const finish = () => { window.clearTimeout( timer ); remove(); resolve() }
+			timer = window.setTimeout( finish, 3000 )
+			remove = tileset.initialTilesLoaded.addEventListener( finish )
+		} )
+		viewer.render()
+		return canvasSnapshot( viewer.scene.canvas )
+	} )
+	if ( updated ) model.value = updated
+}
+
 // provide() must run during setup; consumers only read these once the viewer exists
 const contextProxy = {
 	get viewer() { return context.value!.viewer },
@@ -84,8 +103,10 @@ onMounted( async () => {
 		removeLabels = drawLabels( viewer, labels )
 		void labels.reload()
 		void restoreMap( maps )
-		tileset.value = await loadTileset( viewer, model.value.tileset_url, model.value.height_offset, () => notify( MEMORY_LIMIT_MESSAGE ) )
+		const loaded = await loadTileset( viewer, model.value.tileset_url, model.value.height_offset, () => notify( MEMORY_LIMIT_MESSAGE ) )
+		tileset.value = loaded
 		home = currentPose( viewer.camera )
+		void autoThumbnail( viewer, loaded )
 	} catch ( e ) {
 		error.value = e instanceof ApiError && e.status === 404 ? 'Model not found, or you do not have access to it.' : `Could not load the model: ${e instanceof Error ? e.message : e}`
 	}

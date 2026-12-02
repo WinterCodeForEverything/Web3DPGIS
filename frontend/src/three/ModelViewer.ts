@@ -8,6 +8,7 @@ import {
 } from 'three'
 import type { GeoPoint } from '@/api/types'
 import type { Vec3 } from '@/geo/geometry'
+import { canvasSnapshot } from '@/canvasSnapshot'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js'
@@ -170,6 +171,13 @@ export class ModelViewer {
 	localToEcef( v: Vector3 ): Vec3 {
 		this.tiles.group.updateMatrix()
 		return v.clone().applyMatrix4( new Matrix4().copy( this.tiles.group.matrix ).invert() ).toArray() as Vec3
+	}
+
+	/** A JPEG of the current view, for a model's thumbnail: render now and copy the canvas before the browser clears it. */
+	async snapshot(): Promise<Blob | null> {
+		this.camera.updateMatrixWorld()
+		this.renderer.render( this.scene, this.camera )
+		return canvasSnapshot( this.renderer.domElement )
 	}
 
 	/** The scene point at a longitude/latitude/height. */
