@@ -117,11 +117,12 @@ describe( 'label shapes', () => {
 		expect( geometryFromClicks( 'rectangle', clicks.slice( 0, 2 ), 6, '#ff0000' ) ).toBeNull()
 	} )
 
-	it( 'the height comes from the point under the pointer, measured above the base', () => {
+	it( 'the height is 1% above the point under the pointer, measured from the base', () => {
 		const baseHeight = ecefToGeodetic( base ).height
-		expect( heightFromPick( baseHeight, at( 0, 0, 6 ) ) ).toBeCloseTo( 6, 6 )
-		expect( heightFromPick( baseHeight, at( 10, 10, 4 ) ) ).toBeCloseTo( 4, 6 )
-		expect( heightFromPick( baseHeight, at( 0, 0, -3 ) ) ).toBe( 0.1 )    // below the base: the smallest height
-		expect( heightFromPick( baseHeight, at( 0, 0, 6.04 ) ) ).toBe( 6 )    // in 0.1 m steps
+		expect( heightFromPick( baseHeight, at( 0, 0, 6 ) ) ).toBeCloseTo( 6.1, 6 )    // 6 m + 1%
+		expect( heightFromPick( baseHeight, at( 10, 10, 4 ) ) ).toBeCloseTo( 4, 6 )    // 4.04 → 4.0
+		expect( heightFromPick( baseHeight, at( 0, 0, -3 ) ) ).toBe( 0.1 )             // below the base: the smallest height
+		expect( heightFromPick( baseHeight, at( 0, 0, 6.04 ) ) ).toBeCloseTo( 6.1, 6 ) // in 0.1 m steps
+		expect( heightFromPick( baseHeight, at( 0, 0, 10 ) ) ).toBeCloseTo( 10.1, 6 )
 	} )
 } )

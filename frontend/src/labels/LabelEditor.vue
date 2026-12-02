@@ -94,7 +94,7 @@ function beginHeight() {
 
 /** What to do next: pick the base of the shape, or move the pointer to set its height. */
 const hint = computed( () => {
-	if ( heightMode.value ) return 'Move the pointer over the model to set the height from the point under it, then right-click to finish.'
+	if ( heightMode.value ) return 'Move the pointer over the model to set the height just above the point under it, then right-click to finish.'
 	return info.value ? `Adding a ${ info.value.title.toLowerCase() }: ${ info.value.hint }` : 'Choose a kind of label above, then click the model to add it.'
 } )
 
